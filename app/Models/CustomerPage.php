@@ -44,6 +44,8 @@ class CustomerPage extends Model
 
     public function publicUrl(): string
     {
-        return route('page.show', $this->public_id);
+        return $this->user->hasPublicUsername()
+            ? route('page.show', ['username' => $this->user->username])
+            : route('page.legacy', $this->public_id);
     }
 }

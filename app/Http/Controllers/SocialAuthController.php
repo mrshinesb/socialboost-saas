@@ -46,10 +46,6 @@ class SocialAuthController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
 
-            if (str_starts_with((string) $request->session()->get('url.intended'), url('/email/verify').'/')) {
-                return redirect()->intended();
-            }
-
             return to_route($request->user()->needsVerification() ? 'verification.notice' : ($request->user()->isAdmin() ? 'admin.dashboard' : 'dashboard'));
         }
 

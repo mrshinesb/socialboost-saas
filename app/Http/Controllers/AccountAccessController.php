@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Notifications\UsernameReminder;
+use App\Services\EmailVerificationCodes;
 use App\Services\RegistrationCaptcha;
 use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -71,9 +72,28 @@ class AccountAccessController extends Controller
             ? view('customer.verify') : to_route('dashboard');
     }
 
-    public function verify(EmailVerificationRequest $request)
+    public function verify(Request $request, EmailVerificationCodes $codes)
     {
-        $request->fulfill();
+        $user = $request->user();
+        $api = $request->expectsJson() || $request->is('api/*');
+        if (! $user->needsVerification()) {
+            return $api ? response()->json(['message' => 'Already verified.']) : to_route('dashboard');
+        }
+
+        $code = $request->input('code');
+        if (! is_string($code) || ! preg_match('/^[0-9]{6}$/D', $code) || ! $codes->consume($user, $code)) {
+            $error = 'Invalid or expired code. Enter the latest six-digit code or request a new one.';
+
+            return $api ? response()->json(['message' => $error], 422)
+                : to_route('verification.notice')->withErrors(['code' => $error]);
+        }
+
+        $user->markEmailAsVerified();
+        event(new Verified($user));
+
+        if ($api) {
+            return response()->json(['message' => 'Email verified.']);
+        }
 
         return to_route('dashboard')->with('saved', 'Email verified. Welcome to SocialBoost.');
     }
@@ -84,7 +104,7 @@ class AccountAccessController extends Controller
             $request->user()->sendEmailVerificationNotification();
         }
 
-        return ($request->expectsJson() || $request->is('api/*')) ? response()->json(['message' => 'Verification email requested.'])
-            : to_route('verification.notice')->with('status','Another verification email has been sent.');
+        return ($request->expectsJson() || $request->is('api/*')) ? response()->json(['message' => 'Verification code requested.'])
+            : to_route('verification.notice')->with('status', 'A new code has been sent. Previous codes no longer work.');
     }
 }

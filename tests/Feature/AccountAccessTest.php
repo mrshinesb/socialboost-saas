@@ -5,8 +5,9 @@ namespace Tests\Feature;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Notifications\UsernameReminder;
+use App\Notifications\VerifyEmailCode;
+use App\Services\EmailVerificationCodes;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -48,14 +49,46 @@ class AccountAccessTest extends TestCase
         $this->assertSame('sam_42', $user->username);
         $this->get('/dashboard')->assertRedirect('/email/verify');
         $this->get('/email/verify')->assertOk()->assertSee('sam_42');
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertSentTo($user, VerifyEmailCode::class);
         $this->post('/email/verification-notification')->assertRedirect('/email/verify');
-        Notification::assertSentToTimes($user, VerifyEmail::class, 2);
-        $url = Notification::sent($user, VerifyEmail::class)->first()->toMail($user)->actionUrl;
-        $this->get($url.'x')->assertForbidden();
-        $this->get($url)->assertRedirect('/dashboard');
+        Notification::assertSentToTimes($user, VerifyEmailCode::class, 2);
+        [$first, $second] = Notification::sent($user, VerifyEmailCode::class)->all();
+        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', $second->code);
+        $this->post('/email/verify', ['code' => $first->code])->assertSessionHasErrors('code');
+        $this->post('/email/verify', ['code' => $second->code])->assertRedirect('/dashboard');
+        $this->assertFalse(app(EmailVerificationCodes::class)->consume($user, $second->code));
         $this->assertTrue($user->refresh()->hasVerifiedEmail());
         $this->get('/dashboard')->assertOk();
+    }
+
+    public function test_codes_expire_and_failed_attempts_require_a_new_code(): void
+    {
+        Notification::fake();
+        $this->post('/register', $this->fields() + $this->captchaFields());
+        $user = User::sole();
+        $code = Notification::sent($user, VerifyEmailCode::class)->first()->code;
+        $wrong = $code === '000000' ? '111111' : '000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/email/verify', ['code' => $wrong])->assertSessionHasErrors('code');
+        }
+        $this->post('/email/verify', compact('code'))->assertSessionHasErrors('code');
+        $this->post('/email/verification-notification');
+        $code = Notification::sent($user, VerifyEmailCode::class)->last()->code;
+        $this->travel(11)->minutes();
+        $this->post('/email/verify', compact('code'))->assertSessionHasErrors('code');
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_api_verifies_using_the_emailed_code_and_embedded_logo(): void
+    {
+        $token = $this->postJson('/api/v1/auth/register', $this->fields() + $this->captchaFields())->assertCreated()->json('token');
+        $mail = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        $this->assertStringContainsString('cid:', $mail->getHtmlBody());
+        $this->assertStringNotContainsString('href=', $mail->getHtmlBody());
+        $this->assertSame(1, preg_match('/[0-9]{6}/', $mail->getTextBody(), $matches));
+        $this->assertStringContainsString($matches[0], $mail->getHtmlBody());
+        $this->withToken($token)->postJson('/api/v1/auth/verify', ['code' => $matches[0]])->assertOk();
+        $this->assertTrue(User::sole()->hasVerifiedEmail());
     }
 
     public function test_username_reminder_and_sign_in(): void
@@ -86,6 +119,6 @@ class AccountAccessTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->post('/reset-password', $data)->assertSessionHasErrors('email');
         $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
-        $this->post('/login',['email' => $user->email, 'password' => 'new-test-password'])->assertRedirect('/dashboard');
+        $this->post('/login', ['email' => $user->email, 'password' => 'new-test-password'])->assertRedirect('/dashboard');
     }
 }

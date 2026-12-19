@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\EmailVerificationCodes;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -25,6 +26,17 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     public const ADMIN_ROLES = ['Super Admin', 'Admin', 'Finance Manager', 'Support Manager'];
+
+    public const RESERVED_USERNAMES = [
+        'admin', 'api', 'auth', 'build', 'dashboard', 'email', 'kinetic', 'login',
+        'logout', 'media', 'reels', 'register', 'sanctum', 'storage', 'templates',
+    ];
+
+    public function hasPublicUsername(): bool
+    {
+        return preg_match('/^[a-z0-9_]{3,32}$/D', (string) $this->username)
+            && ! in_array($this->username, self::RESERVED_USERNAMES, true);
+    }
 
     public function isAdmin(): bool
     {
@@ -84,6 +96,11 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->belongsToMany(Workspace::class, 'workspace_members')
             ->withPivot(['role', 'status'])->withTimestamps();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        app(EmailVerificationCodes::class)->send($this);
     }
 
     public function needsVerification(): bool

@@ -33,13 +33,16 @@ Choose Personal or Café and select a plan at [registration](http://127.0.0.1:80
 - Personal accounts have Portfolio, Profile Settings and My QR. Projects can include photos and links.
 - Café accounts have My Shop, Profile and My QR. Menu items use EUR prices.
 - Pages start private. Publish in the profile editor to share the page and its current items. Switching categories hides the old page and keeps its content for later.
+- Published portfolios and shops use `/username`. Existing `/p/{public_id}` links redirect while the original page is visible.
 - My QR downloads a PNG for the current page. Generate it on the deployed site before printing. Localhost links only work on the host computer.
 
 ### Account recovery and email verification
 
 Sign in with an email address or username. New customers can choose a username or receive an automatically generated one. Existing accounts keep their access and receive a username of the form `member<ID>`. Customers can see it in Profile Settings. Use [Forgot username](http://127.0.0.1:8000/forgot-username) or [Forgot password](http://127.0.0.1:8000/forgot-password) with the registered email address.
 
-New email and social registrations must complete the local six-digit image CAPTCHA, then open a signed verification link while signed in to the same account. CAPTCHA challenges expire after 10 minutes. Verification and password reset links expire after 60 minutes. The verification page includes a resend option.
+New email and social registrations must complete the local six-digit image CAPTCHA, then enter the six-digit code emailed to them while signed in to the same account. CAPTCHA challenges and email codes expire after 10 minutes. Five incorrect guesses invalidate the code. Resending replaces the previous code. Password reset links expire after 60 minutes.
+
+Admins with `settings.manage` can upload a square PNG or JPEG under [Settings](http://127.0.0.1:8000/admin/settings). Browser tabs and account emails use this image, falling back to `public/socialboost.png`. Download the current logo there to set the sender photo in the sending mailbox settings.
 
 The local `MAIL_MAILER=log` setting writes emails to `storage/logs/laravel.log`. Treat that file as private. For delivery to inboxes, configure the SMTP mailer and sender in `.env` and set `APP_URL` to the application's actual origin. Run `php artisan config:clear` after changing local settings.
 
@@ -93,7 +96,8 @@ Customers can apply one code on the Plans page to preview the first billing peri
 | GET | `/api/v1/plans` | List available plans and IDs |
 | GET | `/api/v1/auth/captcha` | Fetch a single-use `captcha_id` and a PNG data URL in `image` |
 | POST | `/api/v1/auth/register` | Include `plan_id`, `captcha_id` and the six digits as a `captcha` string. Optional fields include `username` and `promo_code` |
-| POST | `/api/v1/auth/verification-notification` | Resend the verification email with the registration bearer token. Only resend and logout are available until verification |
+| POST | `/api/v1/auth/verification-notification` | Resend the code with the registration bearer token |
+| POST | `/api/v1/auth/verify` | Send `code` as a six-digit string with the registration bearer token |
 | POST | `/api/v1/auth/login` | Issue Sanctum token |
 | POST | `/api/v1/auth/logout` | Revoke current token |
 | GET | `/api/v1/me` | Current customer |

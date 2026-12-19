@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use App\Services\RegistrationCaptcha;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -36,7 +37,7 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => ['nullable', 'string', 'regex:/^[a-z0-9_]{3,32}$/', 'unique:users,username'],
+            'username' => ['nullable', 'string', 'regex:/^[a-z0-9_]{3,32}$/', Rule::notIn(User::RESERVED_USERNAMES), 'unique:users,username'],
             'captcha_id' => ['required', 'uuid'],
             'captcha' => ['bail', 'required', 'string', 'digits:6', function ($attribute, $value, $fail) {
                 if (! is_string($this->input('captcha_id')) || ! Str::isUuid($this->input('captcha_id'))

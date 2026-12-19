@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PromoController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlanController;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
+Route::get('/favicon.png', [SettingsController::class, 'icon'])->name('branding.icon');
 
 Route::middleware('guest')->group(function () {
     Route::view('/forgot-password', 'customer.recovery', ['mode' => 'password'])->name('password.request');
@@ -36,7 +38,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/email/verify', [AccountAccessController::class, 'notice'])->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', [AccountAccessController::class, 'verify'])->middleware(['signed', 'throttle:10,1,verify'])->name('verification.verify');
+    Route::post('/email/verify', [AccountAccessController::class, 'verify'])->middleware('throttle:10,1,verify')->name('verification.verify');
     Route::post('/email/verification-notification', [AccountAccessController::class, 'resend'])->middleware('throttle:3,10,resend')->name('verification.send');
     Route::post('/logout', [CustomerController::class, 'logout'])->name('logout');
 });
@@ -79,6 +81,11 @@ Route::post('/admin/logout', [AuthController::class, 'destroy'])
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.implode('|', User::ADMIN_ROLES)])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware('can:settings.manage')->controller(SettingsController::class)->group(function () {
+        Route::get('/settings', 'edit')->name('settings.edit');
+        Route::put('/settings', 'update')->name('settings.update');
+        Route::delete('/settings/favicon', 'reset')->name('settings.reset');
+    });
     Route::prefix('templates')->name('templates.')->middleware('can:settings.manage')->controller(TemplateController::class)->group(function () {
         Route::get('/', 'admin')->name('index');
         Route::get('/create', 'form')->name('create');
@@ -124,6 +131,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
 Route::get('/template-assets/{key}/{file}', [TemplateImportController::class, 'asset'])
     ->whereUuid('key')->where('file', '[0-9]+\.[a-z0-9]+')->name('templates.asset');
 Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
-Route::get('/p/{page:public_id}', [PageController::class, 'show'])->name('page.show');
+Route::get('/p/{page:public_id}', [PageController::class, 'legacy'])->name('page.legacy');
 Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');
 Route::get('/media/{item}', [PageController::class, 'photo'])->name('items.photo');
+
+Route::get('/{username}', [PageController::class, 'show'])
+    ->where('username', '[A-Za-z0-9_]{3,32}')->name('page.show');

@@ -58,7 +58,7 @@
             @if($register)
                 <label>Your name or café name<input name="name" autocomplete="name" value="{{ old('name',$identity['name'] ?? '') }}" maxlength="120" required></label>
                 <label>Username (optional)<input name="username" autocomplete="username" value="{{ old('username') }}" pattern="[a-zA-Z0-9_]{3,32}" maxlength="32" placeholder="Choose one or get one automatically"></label>
-                <p class="signup-note">3–32 letters, numbers or underscores.</p>
+                <p class="signup-note">Your public page will be at /username. Use 3–32 letters, numbers or underscores.</p>
                 @error('username')<small role="alert">{{ $message }}</small>@enderror
                 @error('name')<small role="alert">{{ $message }}</small>@enderror
             @endif
@@ -107,7 +107,7 @@
                 <input type="hidden" id="captcha-id" name="captcha_id" value="{{ $captcha['captcha_id'] }}">
                 <input id="captcha" name="captcha" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
                 <small id="captcha-error" role="alert">{{ $errors->first('captcha') ?: $errors->first('captcha_id') }}</small>
-                <p class="signup-note">We’ll email you a verification link to finish registration.</p>
+                <p class="signup-note">We’ll email you a six-digit code to finish registration.</p>
                 <script defer src="{{ asset('signup.js') }}"></script>
             @else
                 <label class="remember"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Keep me signed in</label>

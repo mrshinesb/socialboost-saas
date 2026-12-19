@@ -19,6 +19,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/verify', [AccountAccessController::class, 'verify'])->middleware('throttle:10,1,verify');
         Route::post('/auth/verification-notification', [AccountAccessController::class, 'resend'])->middleware('throttle:3,10,resend');
     });
 

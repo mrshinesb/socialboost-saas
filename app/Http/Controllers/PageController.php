@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomerPage;
 use App\Models\PageItem;
+use App\Models\User;
 use App\Rules\ProfileVideo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -188,9 +189,29 @@ class PageController extends Controller
         return $this->page($request)->qrResponse();
     }
 
-    public function show(CustomerPage $page)
+    public function show(string $username)
+    {
+        $user = User::where('username', strtolower($username))->firstOrFail();
+        abort_unless($user->hasPublicUsername(), 404);
+
+        $page = $user->pages()->where('category', $user->category)->firstOrFail();
+        $page->setRelation('user', $user);
+
+        return $this->publicPage($page, $username);
+    }
+
+    public function legacy(CustomerPage $page)
+    {
+        return $this->publicPage($page);
+    }
+
+    private function publicPage(CustomerPage $page, ?string $username = null)
     {
         abort_unless($page->visible(), 404);
+
+        if ($page->user->hasPublicUsername() && $username !== $page->user->username) {
+            return redirect()->to($page->publicUrl());
+        }
 
         return view('customer.public', compact('page'));
     }

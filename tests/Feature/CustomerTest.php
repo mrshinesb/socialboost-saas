@@ -27,6 +27,28 @@ class CustomerTest extends TestCase
         $this->registration['plan_id'] = SubscriptionPlan::create(['name' => 'Free', 'slug' => 'free'])->id;
     }
 
+    public function test_public_username_links_and_legacy_links_follow_page_visibility(): void
+    {
+        $this->post('/register', $this->registration + ['username' => 'Login'] + $this->captchaFields())
+            ->assertSessionHasErrors('username');
+        $this->registerVerified($this->registration + ['username' => 'Sam_42']);
+        $page = User::sole()->currentPage();
+        $legacy = '/p/'.$page->public_id;
+        $this->assertSame(url('/sam_42'), $page->publicUrl());
+        $this->get('/sam_42')->assertNotFound();
+        $this->get($legacy)->assertNotFound();
+        $page->update(['published' => true]);
+        $this->get('/dashboard/qr')->assertOk()->assertSee(url('/sam_42'));
+        $this->post('/logout');
+        $this->get($legacy)->assertRedirect('/sam_42');
+        $this->get('/Sam_42')->assertRedirect('/sam_42');
+        $this->get('/sam_42')->assertOk();
+        $page->user->update(['category' => 'cafe']);
+        $this->get($legacy)->assertNotFound();
+        $this->get('/sam_42')->assertNotFound();
+        $this->assertDatabaseCount('customer_pages', 1);
+    }
+
     public function test_customer_using_admin_login_reaches_only_the_customer_dashboard(): void
     {
         $this->registerVerified($this->registration);
