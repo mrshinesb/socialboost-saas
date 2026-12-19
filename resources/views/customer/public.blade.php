@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
@@ -30,7 +30,7 @@
 <main class="wrap dashboard {{ $page->cafe() ? 'cafe' : 'personal' }}">
     @include('customer.hero')
     <section class="collection">
-        <h2 class="section-title">{{ $page->cafe() ? 'Menu' : 'Projects' }}</h2>
+        <h2 class="section-title">{{ $page->cafe() ? __('Menu') : __('Projects') }}</h2>
         @include('customer.gallery', ['manage' => false])
     </section>
 </main>

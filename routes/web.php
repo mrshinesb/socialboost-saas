@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\RegionController;
 use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\TemplateImportController;
@@ -44,6 +45,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
+    Route::put('/dashboard/preferences', [RegionController::class, 'preferences'])->name('preferences');
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {
         Route::get('/', 'catalog')->name('index');
         Route::get('/{template}/preview', 'preview')->name('preview');
@@ -81,6 +83,7 @@ Route::post('/admin/logout', [AuthController::class, 'destroy'])
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.implode('|', User::ADMIN_ROLES)])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::put('/settings/region', [RegionController::class, 'defaults'])->middleware('can:settings.manage')->name('settings.region');
     Route::middleware('can:settings.manage')->controller(SettingsController::class)->group(function () {
         Route::get('/settings', 'edit')->name('settings.edit');
         Route::put('/settings', 'update')->name('settings.update');

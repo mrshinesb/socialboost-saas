@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
@@ -19,12 +19,12 @@
         @auth
             <form class="identity" method="post" action="{{ route('logout') }}">
                 @csrf
-                @unless(auth()->user()->needsVerification())<a href="{{ route('plans') }}">Plans</a>@endunless
+                @unless(auth()->user()->needsVerification())<a href="{{ route('plans') }}">{{ __('Plans') }}</a>@endunless
                 <span>{{ auth()->user()->name }}</span>
-                <button class="secondary">Sign out</button>
+                <button class="secondary">{{ __('Sign out') }}</button>
             </form>
         @else
-            <a href="{{ route('admin.login') }}">Admin sign in ↗</a>
+            <a href="{{ route('admin.login') }}">{{ __('Admin sign in ↗') }}</a>
         @endauth
     </div>
 </header>

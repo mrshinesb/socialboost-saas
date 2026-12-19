@@ -1,35 +1,35 @@
 @extends('customer.panel')
-@section('title', 'Subscription plans')
+@section('title', __('Subscription plans'))
 @section('panel')
     @php($current = $workspace->currentSubscription?->plan)
     @php($pending = $workspace->pendingSubscription)
-    <h1>Subscription plans</h1>
-    <p>Current plan <strong>{{ $current?->name ?? 'None' }}</strong> · {{ $page->items()->count() }} {{ $page->cafe() ? 'menu items' : 'projects' }} saved</p>
-    <p>Plan changes require approval. No payment is collected here.</p>
+    <h1>{{ __('Subscription plans') }}</h1>
+    <p>{{ __('Current plan') }} <strong>{{ $current?->name ?? __('None') }}</strong> · {{ $page->items()->count() }} {{ $page->cafe() ? __('menu items') : __('projects') }} {{ __('saved') }}</p>
+    <p>{{ __('Plan changes require approval. No payment is collected here.') }}</p>
     @include('promo-quote',['subscription'=>$workspace->currentSubscription])
     @if(!$pending)
         <form class="card request promo" action="{{ route('plans.promo') }}" method="post">
             @csrf
-            <label for="promo">Promo code</label>
-            <input id="promo" name="promo_code" maxlength="40" placeholder="Enter code" required value="{{ $discounts ? $promo->code : '' }}">
-            <button class="secondary">Apply code</button>
+            <label for="promo">{{ __('Promo code') }}</label>
+            <input id="promo" name="promo_code" maxlength="40" placeholder="{{ __('Enter code') }}" required value="{{ $discounts ? $promo->code : '' }}">
+            <button class="secondary">{{ __('Apply code') }}</button>
             @if(session()->has('promo_preview'))
-                <a href="{{ route('plans') }}">Clear</a>
+                <a href="{{ route('plans') }}">{{ __('Clear') }}</a>
             @endif
         </form>
         @if($discounts)
-            <p role="status">Discount shown for the first billing period. Codes are rechecked on approval.
-                @if($promo->batch_id) Your request will reserve this single-use code until approval, withdrawal or decline. @endif</p>
+            <p role="status">{{ __('Discount shown for the first billing period. Codes are rechecked on approval.') }}
+                @if($promo->batch_id) {{ __('Your request will reserve this single-use code until approval, withdrawal or decline.') }} @endif</p>
         @elseif(session()->has('promo_preview'))
-            <p role="alert">This code is invalid, expired or unavailable for your plan options.</p>
+            <p role="alert">{{ __('This code is invalid, expired or unavailable for your plan options.') }}</p>
         @endif
     @endif
     @if($pending)
         <form class="card request" method="post" action="{{ route('plans.withdraw', $pending) }}">
             @csrf @method('DELETE')
-            <strong>{{ $pending->plan->name }} requested · Awaiting approval</strong>
+            <strong>{{ $pending->plan->name }} {{ __('requested · Awaiting approval') }}</strong>
             @include('promo-quote',['subscription'=>$pending])
-            <button class="secondary">Withdraw request</button>
+            <button class="secondary">{{ __('Withdraw request') }}</button>
         </form>
     @endif
     <div class="gallery plans">
@@ -37,20 +37,20 @@
             <article class="card {{ $current?->is($plan) ? 'selected' : '' }}">
                 <h2>{{ $plan->name }}</h2>
                 @if(isset($discounts[$plan->id]))
-                    <h3>€{{ number_format(($plan->price_minor-$discounts[$plan->id])/100,2) }} first {{ $plan->billing_interval }}</h3>
-                    <p>Save €{{ number_format($discounts[$plan->id]/100,2) }} · Then {{ $plan->rate() }}</p>
+                    <h3>{{ \App\Services\Region::money($plan->price_minor - $discounts[$plan->id]) }} {{ __('first') }} {{ __($plan->billing_interval) }}</h3>
+                    <p>{{ __('Save') }} {{ \App\Services\Region::money($discounts[$plan->id]) }} · {{ __('Then') }} {{ $plan->rate() }}</p>
                 @else
                     <h3>{{ $plan->rate() }}</h3>
-                    @if($discounts && !$current?->is($plan))<p>Code does not apply to this plan.</p>@endif
+                    @if($discounts && !$current?->is($plan))<p>{{ __('Code does not apply to this plan.') }}</p>@endif
                 @endif
                 <p>{{ $plan->description }}</p>
                 <ul>
-                    <li>{{ $plan->itemLimit() ?? 'Unlimited' }} {{ $page->cafe() ? 'menu items' : 'portfolio projects' }}</li>
-                    <li>Public {{ $page->cafe() ? 'shop' : 'portfolio' }} page</li>
-                    <li>Downloadable QR code</li>
+                    <li>{{ $plan->itemLimit() ?? __('Unlimited') }} {{ $page->cafe() ? __('menu items') : __('portfolio projects') }}</li>
+                    <li>{{ $page->cafe() ? __('Public shop page') : __('Public portfolio page') }}</li>
+                    <li>{{ __('Downloadable QR code') }}</li>
                 </ul>
                 @if($current?->is($plan))
-                    <strong>Current plan</strong>
+                    <strong>{{ __('Current plan') }}</strong>
                 @elseif(!$pending)
                     <form method="post" action="{{ route('plans.request', $plan) }}">
                         @csrf
@@ -58,7 +58,7 @@
                             <input type="hidden" name="promo_code" value="{{ $promo->code }}">
                             <input type="hidden" name="quoted_minor" value="{{ $plan->price_minor-$discounts[$plan->id] }}">
                         @endif
-                        <button>Request {{ $plan->name }}</button>
+                        <button>{{ __('Request') }} {{ $plan->name }}</button>
                     </form>
                 @endif
             </article>

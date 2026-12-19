@@ -1,11 +1,11 @@
 <section class="hero">
     <div>
-        <div class="eyebrow">{{ $page->cafe() ? 'CAFÉ' : 'PERSONAL' }} &nbsp; / &nbsp; {{ $page->cafe() ? 'MY SHOP' : 'PORTFOLIO' }}</div>
+        <div class="eyebrow">{{ $page->cafe() ? 'CAFÉ' : 'PERSONAL' }} &nbsp; / &nbsp; {{ $page->cafe() ? __('MY SHOP') : __('PORTFOLIO') }}</div>
         <h1>{{ $page->display_name }}</h1>
         @if($page->headline)<h2>{{ $page->headline }}</h2>@endif
         @if($page->bio)<p class="caption">{{ $page->bio }}</p>@endif
         @if($page->location)<p>{{ $page->location }}</p>@endif
-        @if($page->website)<a class="pill" href="{{ $page->website }}" rel="noopener noreferrer" target="_blank">Visit website ↗</a>@endif
+        @if($page->website)<a class="pill" href="{{ $page->website }}" rel="noopener noreferrer" target="_blank">{{ __('Visit website ↗') }}</a>@endif
     </div>
     <svg viewBox="0 0 270 190" aria-hidden="true">
         @if($page->cafe())

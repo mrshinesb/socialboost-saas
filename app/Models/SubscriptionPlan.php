@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Region;
 use Illuminate\Database\Eloquent\Model;
 
 class SubscriptionPlan extends Model
@@ -28,7 +29,7 @@ class SubscriptionPlan extends Model
 
     public function rate(): string
     {
-        return '€'.number_format($this->price_minor / 100, 2).' / '.$this->billing_interval;
+        return Region::money($this->price_minor).' / '.__($this->billing_interval);
     }
 
     public function scopeAvailable($query)

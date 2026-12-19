@@ -245,7 +245,7 @@ class TemplatePackage
                 $anchor->parentNode->insertBefore($clone, $anchor);
                 $this->populate($xpath, $clone, $fields + [
                     '{{item.title}}' => $item->title, '{{item.description}}' => $item->description ?? '',
-                    '{{item.price}}' => $item->price === null ? '' : '€'.number_format($item->price, 2),
+                    '{{item.price}}' => $item->price === null ? '' : $item->formattedPrice(),
                     '{{item.image}}' => $item->image ? route('items.photo', $item) : '',
                     '{{item.url}}' => $item->url ?? '',
                 ]);
@@ -276,10 +276,10 @@ class TemplatePackage
             }
             $href = $element->getAttribute('href');
             if (isset($fields[$href])) {
-                if (preg_match('~^https?://~i',$fields[$href])) {
-                    $element->setAttribute('href',$fields[$href]);
-                    $element->setAttribute('target','_blank');
-                    $element->setAttribute('rel','noopener noreferrer');
+                if (preg_match('~^https?://~i', $fields[$href])) {
+                    $element->setAttribute('href', $fields[$href]);
+                    $element->setAttribute('target', '_blank');
+                    $element->setAttribute('rel', 'noopener noreferrer');
                 } else {
                     $element->removeAttribute('href');
                 }

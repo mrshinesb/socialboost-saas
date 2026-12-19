@@ -31,7 +31,7 @@ class RegistrationTest extends TestCase
 
     public function test_plan_is_required_and_invalid_promo_rolls_back_registration(): void
     {
-        $this->get('/register')->assertOk()->assertSee('Choose a plan')->assertSee('Enter promo code')->assertSee('Google')->assertSee('Facebook');
+        $this->get('/register')->assertOk()->assertSee('Choose a plan')->assertSee('Enter promo code');
         $this->post('/register', $this->data)->assertSessionHasErrors('plan_id');
         $this->postJson('/api/v1/auth/register', $this->data)->assertJsonValidationErrors('plan_id');
         $this->post('/register', $this->captchaFields() + $this->data + ['plan_id' => $this->free->id, 'promo_code' => 'SAVE20'])->assertSessionHasErrors('promo_code');
@@ -55,6 +55,19 @@ class RegistrationTest extends TestCase
         $this->assertSame(380, $workspace->pendingSubscription->discount_minor);
         $this->assertDatabaseCount('promo_redemptions', 0);
         $this->get('/email/verify')->assertSee('Pro requested');
+    }
+
+    public function test_social_buttons_are_hidden_by_default_and_can_be_restored(): void
+    {
+        config(['services.google.client_id' => 'test', 'services.google.client_secret' => 'secret']);
+        foreach (['/login', '/register'] as $path) {
+            $this->get($path)->assertOk()->assertSee('name="email"', false)
+                ->assertDontSee('Google')->assertDontSee('Facebook')->assertDontSee('Or use email');
+        }
+
+        config(['services.show_social_login' => true]);
+        $this->get('/login')->assertSee('Continue with Google')->assertDontSee('Facebook');
+        $this->get('/register')->assertSee('Continue with Google')->assertDontSee('Facebook');
     }
 
     public function test_social_redirect_uses_session_state_and_rejects_an_invalid_callback(): void

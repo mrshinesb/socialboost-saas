@@ -20,7 +20,7 @@ resetQuote();
 check.addEventListener('click', async () => {
     const current = ++revision;
     check.disabled = true;
-    result.textContent = 'Checking…';
+    result.textContent = check.dataset.checking;
     quote.value = '';
     try {
         const response = await fetch(check.dataset.url, {
@@ -31,13 +31,13 @@ check.addEventListener('click', async () => {
         const data = await response.json();
         if (revision !== current) return;
         if (!response.ok) {
-            result.textContent = data.errors?.promo_code?.[0] ?? 'Unable to check this code. Try again later.';
+            result.textContent = data.errors?.promo_code?.[0] ?? check.dataset.error;
         } else {
             quote.value = data.total_minor;
             result.textContent = data.message;
         }
     } catch {
-        if (revision === current) result.textContent = 'Unable to check this code. Try again later.';
+        if (revision === current) result.textContent = check.dataset.error;
     } finally {
         if (revision === current) check.disabled = false;
     }
@@ -58,7 +58,7 @@ refreshCaptcha.addEventListener('click', async () => {
         input.focus();
         error.textContent = '';
     } catch {
-        error.textContent = 'Could not refresh the code. Try again in a minute.';
+        error.textContent = refreshCaptcha.dataset.error;
     } finally {
         refreshCaptcha.disabled = false;
     }

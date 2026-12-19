@@ -6,9 +6,11 @@ use App\Models\CustomerPage;
 use App\Models\PageItem;
 use App\Models\User;
 use App\Rules\ProfileVideo;
+use App\Services\Region;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PageController extends Controller
@@ -125,9 +127,13 @@ class PageController extends Controller
             'title' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:600'],
             'url' => [$page->cafe() ? 'exclude' : 'nullable', 'url:http,https', 'max:500'],
+            'currency' => [$page->cafe() ? 'sometimes' : 'exclude', 'required', Rule::in(array_keys(Region::SYMBOLS))],
             'price' => [$page->cafe() ? 'required' : 'exclude', 'numeric', 'between:0,999999.99', 'decimal:0,2'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ]);
+        if ($page->cafe()) {
+            $data['currency'] ??= $item->currency ?? app(Region::class)->currency;
+        }
         unset($data['photo']);
         $old = $item->image;
         if ($request->hasFile('photo')) {
@@ -212,6 +218,8 @@ class PageController extends Controller
         if ($page->user->hasPublicUsername() && $username !== $page->user->username) {
             return redirect()->to($page->publicUrl());
         }
+
+        app(Region::class)->apply($page->user);
 
         return view('customer.public', compact('page'));
     }

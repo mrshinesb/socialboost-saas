@@ -6,6 +6,7 @@ use App\Actions\RegisterCustomer;
 use App\Http\Requests\RegisterRequest;
 use App\Models\PromoCode;
 use App\Models\SubscriptionPlan;
+use App\Services\Region;
 use App\Services\RegistrationCaptcha;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,10 +24,9 @@ class CustomerController extends Controller
             return to_route('register')->withErrors(['social' => 'Your social sign-up expired. Please reconnect.']);
         }
         $plans = $register ? SubscriptionPlan::available()->get() : [];
-        $providers = [];
-        foreach (['google', 'facebook'] as $provider) {
-            $providers[$provider] = SocialAuthController::configured($provider);
-        }
+        $providers = config('services.show_social_login')
+            ? array_filter(['google', 'facebook'], [SocialAuthController::class, 'configured'])
+            : [];
 
         $captcha = $register ? app(RegistrationCaptcha::class)->issue() : null;
 
@@ -39,11 +39,15 @@ class CustomerController extends Controller
         $plan = SubscriptionPlan::available()->find($data['plan_id']);
         $promo = PromoCode::where('code', strtoupper(trim($data['promo_code'])))->first();
         if (! $plan || ! $promo?->availableFor(null) || ! ($discount = $promo->discount($plan))) {
-            throw ValidationException::withMessages(['promo_code' => 'This code is unavailable for the selected plan.']);
+            throw ValidationException::withMessages(['promo_code' => __('This code is unavailable for the selected plan.')]);
         }
 
         return response()->json(['total_minor' => $plan->price_minor - $discount,
-            'message' => 'First '.$plan->billing_interval.' €'.number_format(($plan->price_minor - $discount) / 100, 2).' · Save €'.number_format($discount / 100, 2)]);
+            'message' => __('First :period :total · Save :discount', [
+                'period' => __($plan->billing_interval),
+                'total' => Region::money($plan->price_minor - $discount),
+                'discount' => Region::money($discount),
+            ])]);
     }
 
     public function register(RegisterRequest $request, RegisterCustomer $register)

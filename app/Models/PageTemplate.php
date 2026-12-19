@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Region;
 use Illuminate\Database\Eloquent\Model;
 
 class PageTemplate extends Model
@@ -19,7 +20,7 @@ class PageTemplate extends Model
 
     public function price(): string
     {
-        return $this->price_minor ? '€'.number_format($this->price_minor / 100, 2) : 'Free';
+        return $this->price_minor ? Region::money($this->price_minor) : __('Free');
     }
 
     public function orders()

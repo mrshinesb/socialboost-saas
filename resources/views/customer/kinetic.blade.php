@@ -8,36 +8,36 @@
             {{ $page->display_name }}
         </a>
         <nav>
-            @if($count)<a href="#work">Work <sup>{{ str_pad($count,2,'0',STR_PAD_LEFT) }}</sup></a>@endif
-            @if($page->website)<a class="out" href="{{ $page->website }}" rel="noopener noreferrer" target="_blank">Website ↗</a>@endif
+            @if($count)<a href="#work">{{ __('Work') }} <sup>{{ str_pad($count,2,'0',STR_PAD_LEFT) }}</sup></a>@endif
+            @if($page->website)<a class="out" href="{{ $page->website }}" rel="noopener noreferrer" target="_blank">{{ __('Website ↗') }}</a>@endif
         </nav>
     </header>
     <main>
         <section class="intro">
             <div class="copy">
-                <div class="meta"><span class="dot"></span> Portfolio @if($page->location)<span class="slash">/</span>{{ $page->location }}@endif</div>
+                <div class="meta"><span class="dot"></span> {{ __('Portfolio') }} @if($page->location)<span class="slash">/</span>{{ $page->location }}@endif</div>
                 <h1>{{ $page->display_name }}<span>.</span></h1>
                 @if($page->headline)<h2>{{ $page->headline }}</h2>@endif
                 @if($page->bio)<p>{{ $page->bio }}</p>@endif
-                @if($count)<a class="jump" href="#work"><span>↓</span> Explore work</a>@endif
+                @if($count)<a class="jump" href="#work"><span>↓</span> {{ __('Explore work') }}</a>@endif
             </div>
             <figure class="reel">
                 <video id="intro-film" muted loop playsinline preload="metadata"
                     @unless($page->profile_video) poster="{{ asset('kinetic/study-0.jpg') }}" @endunless
                     src="{{ $page->profile_video ? route('page.video',$page->public_id) : asset('kinetic/reel.mp4') }}" aria-label="Profile video" controls></video>
                 <figcaption>
-                    <span class="meta">Showreel</span>
-                    <button class="toggle" type="button" aria-controls="intro-film" hidden>Play</button>
+                    <span class="meta">{{ __('Showreel') }}</span>
+                    <button class="toggle" data-play="{{ __('Play') }}" data-pause="{{ __('Pause') }}"  type="button" aria-controls="intro-film" hidden>{{ __('Play') }}</button>
                 </figcaption>
             </figure>
         </section>
         @if($count)
             <section id="work">
                 <div class="heading">
-                    <h2>Selected work<sup>({{ str_pad($count,2,'0',STR_PAD_LEFT) }})</sup></h2>
+                    <h2>{{ __('Selected work') }}<sup>({{ str_pad($count,2,'0',STR_PAD_LEFT) }})</sup></h2>
                     <div class="switcher" hidden>
-                        <button aria-pressed="true" data-mode="grid">Grid</button>
-                        <button aria-pressed="false" data-mode="list">List</button>
+                        <button aria-pressed="true" data-mode="grid">{{ __('Grid') }}</button>
+                        <button aria-pressed="false" data-mode="list">{{ __('List') }}</button>
                     </div>
                 </div>
                 <div class="projects">
@@ -52,7 +52,7 @@
                                 </span>
                             </button>
                             @if($item->description)<p>{{ $item->description }}</p>@endif
-                            @if($item->url)<a class="out" target="_blank" rel="noopener noreferrer" href="{{ $item->url }}">Visit project ↗</a>@endif
+                            @if($item->url)<a class="out" target="_blank" rel="noopener noreferrer" href="{{ $item->url }}">{{ __('Visit project ↗') }}</a>@endif
                         </article>
                     @endforeach
                 </div>
@@ -63,10 +63,10 @@
                 <div class="detail">
                     <h2 id="detail-title"></h2>
                     <p></p>
-                    <a class="out" target="_blank" rel="noopener noreferrer" hidden>Visit project ↗</a>
+                    <a class="out" target="_blank" rel="noopener noreferrer" hidden>{{ __('Visit project ↗') }}</a>
                 </div>
             </dialog>
         @endif
     </main>
-    <footer><span>© {{ now()->year }} {{ $page->display_name }}</span><a href="#top">Back to top ↑</a></footer>
+    <footer><span>© {{ now()->year }} {{ $page->display_name }}</span><a href="#top">{{ __('Back to top ↑') }}</a></footer>
 </div>

@@ -14,6 +14,8 @@ return [
     |
     */
 
+    'show_social_login' => env('SHOW_SOCIAL_LOGIN', false),
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

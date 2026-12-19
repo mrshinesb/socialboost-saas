@@ -30,7 +30,8 @@ class EmailVerificationCodes
             return $code;
         });
 
-        $user->notify(new VerifyEmailCode($code));
+        $language = $user->language ?? app(Region::class)->defaults->language;
+        $user->notify((new VerifyEmailCode($code))->locale($language));
     }
 
     public function consume(User $user, string $code): bool

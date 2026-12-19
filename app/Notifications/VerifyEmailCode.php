@@ -18,7 +18,7 @@ class VerifyEmailCode extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your SocialBoost verification code')
+            ->subject(__('Your SocialBoost verification code'))
             ->view(['emails.verify', 'emails.verify-text'], [
                 'code' => $this->code,
                 'minutes' => EmailVerificationCodes::MINUTES,

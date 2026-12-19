@@ -31,10 +31,16 @@ Visit [admin login](http://127.0.0.1:8000/admin/login) and sign in with the seed
 Choose Personal or Café and select a plan at [registration](http://127.0.0.1:8000/register). Enter an optional promo code and use Check code to preview the first period. Existing customers can [sign in](http://127.0.0.1:8000/login) to manage their [dashboard](http://127.0.0.1:8000/dashboard).
 
 - Personal accounts have Portfolio, Profile Settings and My QR. Projects can include photos and links.
-- Café accounts have My Shop, Profile and My QR. Menu items use EUR prices.
+- Café accounts have My Shop, Profile and My QR. Menu items keep their original price and currency when preferences change.
 - Pages start private. Publish in the profile editor to share the page and its current items. Switching categories hides the old page and keeps its content for later.
 - Published portfolios and shops use `/username`. Existing `/p/{public_id}` links redirect while the original page is visible.
 - My QR downloads a PNG for the current page. Generate it on the deployed site before printing. Localhost links only work on the host computer.
+
+### Language and shop currency
+
+[Admin settings](http://127.0.0.1:8000/admin/settings) set defaults for the customer interface and new shop items. Each customer can override or restore these defaults in [Profile](http://127.0.0.1:8000/dashboard/profile). Public pages follow their owner’s language. The customer interface supports English, Spanish, French, German and Italian. Admin tools remain in English. Customer content and imported template text are preserved.
+
+Shop owners enter a price and currency per item. Supported currencies are EUR, GBP, USD, CHF, PLN, CZK, DKK, NOK, SEK and RON. Existing prices remain in EUR after migration. No exchange rates are applied. Subscriptions, promo quotes and templates use EUR. Run `php artisan migrate` after deployment.
 
 ### Account recovery and email verification
 
@@ -48,7 +54,7 @@ The local `MAIL_MAILER=log` setting writes emails to `storage/logs/laravel.log`.
 
 ### Social registration
 
-Google and Facebook use Laravel Socialite. Set `APP_URL` to the exact origin used in your browser. For each provider, configure the corresponding client ID and secret in the local `.env` using the variable names in `.env.example`. Register the matching callback URL with the provider. The local defaults are
+Google and Facebook buttons are hidden by default. Set `SHOW_SOCIAL_LOGIN=true` to show configured providers on login and registration. This setting only controls button visibility. Existing OAuth routes remain available to configured providers. Both use Laravel Socialite. Set `APP_URL` to the exact origin used in your browser. For each provider, configure the corresponding client ID and secret in the local `.env` using the variable names in `.env.example`. Register the matching callback URL with the provider. The local defaults are
 
 - Google uses `http://127.0.0.1:8000/auth/google/callback` with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Facebook uses `http://127.0.0.1:8000/auth/facebook/callback` with `FACEBOOK_CLIENT_ID` and `FACEBOOK_CLIENT_SECRET`.

@@ -33,4 +33,5 @@
             <a href="{{ $branding->url() }}" download="socialboost-logo.png">Download current logo</a>
         </section>
     </div>
+    @include('admin.region')
 @endsection

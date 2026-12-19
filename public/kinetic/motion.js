@@ -4,7 +4,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 film.controls = false;
 toggle.hidden = false;
 function updateButton() {
-    toggle.textContent = film.paused ? '▶ Play' : 'Ⅱ Pause';
+    toggle.textContent = film.paused ? '▶ ' + toggle.dataset.play : 'Ⅱ ' + toggle.dataset.pause;
 }
 film.addEventListener('play', updateButton);
 film.addEventListener('pause', updateButton);
