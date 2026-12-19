@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Models;
+
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
+use Illuminate\Database\Eloquent\Model;
+
+class CustomerPage extends Model
+{
+    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'published'];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function template()
+    {
+        return $this->belongsTo(PageTemplate::class, 'page_template_id');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(PageItem::class)->orderByDesc('id');
+    }
+
+    public function cafe(): bool
+    {
+        return $this->category === 'cafe';
+    }
+
+    public function visible(): bool
+    {
+        return $this->published && $this->user->isActive() && $this->category === $this->user->category && ! $this->user->isAdmin();
+    }
+
+    public function qrResponse()
+    {
+        $png = (new Writer(new GDLibRenderer(900)))->writeString($this->publicUrl());
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function publicUrl(): string
+    {
+        return route('page.show', $this->public_id);
+    }
+}

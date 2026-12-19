@@ -18,6 +18,21 @@
         .btn{border:0;border-radius:8px;padding:9px 14px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
         @media(max-width:850px){aside{width:190px}.grid{grid-template-columns:repeat(2,1fr)}.content{padding:18px}}
         @media(max-width:580px){.shell{display:block}aside{width:100%}.grid{grid-template-columns:1fr 1fr}.top{padding:0 16px}}
+        h1{font-size:28px;letter-spacing:-.8px;margin:0 0 18px}h2{font-size:19px;margin:0}
+        a{color:#5039ba;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
+        .btn{background:#5843db;font-size:14px;display:inline-block}.btn:hover{background:#422cae;text-decoration:none}
+        .row,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row{justify-content:space-between}
+        .block{margin-top:20px}.card{min-width:0;overflow:auto}.grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+        input,select{font:inherit;font-size:14px;border:1px solid #d5daeb;border-radius:8px;padding:10px;background:white;max-width:100%}
+        .controls input{flex:1;min-width:150px}.table{margin-top:12px;text-align:left}.table th{font-size:12px;color:#64748b}
+        .table td{line-height:1.55}.badge{display:inline-block;padding:4px 10px;background:#eeebff;color:#5039ba;border-radius:20px;font-size:13px;font-weight:600}
+        .good{background:#dcf6e8;color:#175d44}.warn{background:#ffede7;color:#9e3f24}
+        .details{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start;overflow-wrap:anywhere}
+        .details p{line-height:1.55}.qr{text-align:center}.qr img{display:block;width:min(240px,100%);margin:8px auto}
+        .danger{background:#a23536}.danger:hover{background:#852626}.content{overflow-wrap:anywhere}
+        @media(max-width:850px){.details{grid-template-columns:1fr}.top .muted{display:none}}
+        @media(max-width:580px){aside{padding:14px}.brand{margin:0 0 8px}.nav-label{display:none}aside a{display:inline-block;font-size:13px;padding:7px}.grid{grid-template-columns:1fr 1fr}.card{padding:14px}}
+        .editor{max-width:640px}.editor label{display:block;font-weight:600;margin:12px 0}.editor input,.editor select,.editor textarea{display:block;margin-top:6px;width:100%;border:1px solid #d5daeb;border-radius:8px;padding:10px;font:inherit;font-weight:400}
     </style>
 </head>
 <body>
@@ -26,18 +41,24 @@
         <div class="brand">✦ SocialBoost</div>
         <div class="nav-label">OVERVIEW</div>
         <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
-        <div class="nav-label">MANAGEMENT</div>
-        <a href="#">Users</a>
-        <a href="#">Workspaces</a>
-        <a href="#">Social accounts</a>
-        <div class="nav-label">BILLING</div>
-        <a href="#">Subscription plans</a>
-        <a href="#">Subscriptions</a>
-        <a href="#">Promo codes</a>
-        <a href="#">Transactions</a>
-        <div class="nav-label">SYSTEM</div>
-        <a href="#">Audit logs</a>
-        <a href="#">Settings</a>
+        @can('users.view')
+            <div class="nav-label">CUSTOMERS</div>
+            @foreach(['' => 'All customers', 'personal' => 'Personal portfolios', 'cafe' => 'Café shops', 'live' => 'Live pages & QR'] as $filter => $label)
+                @php($params = $filter === 'live' ? ['status' => 'live'] : ($filter ? ['category' => $filter] : []))
+                <a href="{{ route('admin.customers.index', $params) }}" @class(['active' => request()->routeIs('admin.customers.*') && (request('status') === 'live' ? 'live' : (request('category') ?: '')) === $filter])>{{ $label }}</a>
+            @endforeach
+        @endcan
+        @can('settings.manage')
+            <div class="nav-label">DESIGN</div>
+            <a href="{{ route('admin.templates.index') }}" @class(['active' => request()->routeIs('admin.templates.*')])>Templates</a>
+        @endcan
+        @can('subscriptions.view')
+            <div class="nav-label">BILLING</div>
+            <a href="{{ route('admin.plans.index') }}" @class(['active' => request()->routeIs('admin.plans.*')])>Subscription plans</a>
+            @can('subscriptions.manage')
+                <a href="{{ route('admin.promos.index') }}" @class(['active'=>request()->routeIs('admin.promos.*')])>Promo codes</a>
+            @endcan
+        @endcan
     </aside>
     <main>
         <header class="top">

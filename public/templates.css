@@ -1,0 +1,53 @@
+.palette-iris{--ink:#503bbd;--light:#ddd6ff}
+.palette-pine{--ink:#205441;--light:#b5edcf}
+.palette-clay{--ink:#903d27;--light:#ffd0ac}
+.palette-sea{--ink:#125881;--light:#a9e3ff}
+.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:18px;margin:20px 0 32px}
+.design-card{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.chosen{border:2px solid var(--accent)}
+.design-card form{margin-top:auto}
+.preview-link{margin:14px 0 0}
+.current-design{margin-top:auto;position:relative;top:10px;background:var(--tint);color:var(--accent);padding:12px;border-radius:10px;text-align:center;font-weight:650}
+.swatch{display:flex;flex-direction:column;height:190px;background:#f4f4fa;border-radius:12px;padding:14px;margin-bottom:20px;gap:12px;overflow:hidden}
+.swatch:hover{text-decoration:none;outline:2px solid var(--ink)}
+.mini-hero{position:relative;background:var(--ink);color:white;padding:16px;border-radius:9px;overflow:hidden;font:700 19px/1.1 system-ui;flex:1}
+.mini-hero:after{content:'';position:absolute;right:9%;bottom:18%;height:61%;aspect-ratio:1;border-radius:50% 50% 12% 50%;background:var(--light);transform:rotate(22deg)}
+.swatch i{display:block;width:45%;height:4px;background:currentColor;opacity:.38;margin-top:8px;border-radius:4px}
+.mini-items{display:flex;gap:6px;flex:1}
+.mini-items div{padding:9px 5px;background:white;color:#29263a;flex:1;font:650 10px system-ui;border-radius:5px}
+.swatch.theme-editorial{background:#fff6e9;gap:2px}
+.theme-editorial .mini-hero{background:none;color:var(--ink);text-align:center;font:italic 600 26px Georgia;padding:5px}
+.theme-editorial .mini-hero:after{display:none}
+.theme-editorial i{margin:7px auto}
+.theme-editorial .mini-items,.theme-night .mini-items{flex-direction:column;gap:2px}
+.theme-editorial .mini-items div{padding:6px;border-radius:0;background:transparent;border-top:1px solid var(--ink);font:600 12px Georgia}
+.theme-editorial .mini-items i{float:right;width:30%}
+.swatch.theme-night{background:#13151d;flex-direction:row}
+.theme-night .mini-hero{background:var(--ink);color:white;padding:14px}
+.theme-night .mini-hero:after{height:30%;bottom:10%}
+.theme-night .mini-items div{background:#292c38;color:var(--light)}
+.preview-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 5%;font-size:14px;background:white;color:#252743}
+.design .dashboard{--accent:var(--ink);--tint:var(--light)}
+.design .hero{background:linear-gradient(112deg,var(--ink),color-mix(in srgb,var(--ink),#111 22%))}
+.design.theme-editorial{background:#fff8ec;color:#322821;font-family:Georgia,serif}
+.theme-editorial .dashboard{max-width:870px}
+.theme-editorial .dashboard .hero{background:none;color:var(--ink);text-align:center;justify-content:center;border-top:3px double;border-bottom:3px double;border-radius:0}
+.theme-editorial .hero h1{font-size:clamp(38px,7vw,72px);font-style:italic}
+.theme-editorial .hero :is(p,.eyebrow){color:inherit}
+.theme-editorial .hero svg{display:none}
+.theme-editorial .gallery{grid-template-columns:1fr;gap:0;counter-reset:entry}
+.theme-editorial .gallery .card{display:block;background:transparent;box-shadow:none;border:0;border-top:1px solid #d9cab9;border-radius:0;padding:24px 0}
+.theme-editorial .gallery h3:before{counter-increment:entry;content:counter(entry,decimal-leading-zero) '  /  ';color:var(--ink);font-style:italic}
+.theme-editorial .gallery h3{font-size:24px}
+.theme-editorial .gallery p{color:#655447}
+.theme-editorial .cover{float:left;width:26%;margin:0 20px 10px 0;border-radius:6px}
+.design.theme-night{background:#13151d;color:white}
+.theme-night .dashboard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:30px;align-items:start}
+.theme-night .hero{display:flex;flex-direction:column-reverse;align-items:start}
+.theme-night .hero svg{width:55%}
+.theme-night .gallery{grid-template-columns:1fr}
+.theme-night .gallery .card{background:#21242f;border:1px solid #373b49}
+.theme-night .gallery :is(.bar,a),.theme-night .section-title{color:var(--light)}
+.theme-night .gallery p{color:#e1e3ec}
+.theme-night .section-title{margin-top:0}
+@media(max-width:720px){.theme-night .dashboard{grid-template-columns:1fr}.preview-strip{flex-wrap:wrap}}

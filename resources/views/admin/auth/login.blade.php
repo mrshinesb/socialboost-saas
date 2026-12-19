@@ -22,6 +22,7 @@
         <label style="font-weight:400"><input type="checkbox" name="remember" value="1" style="width:auto"> Remember me</label>
         <button type="submit">Sign in</button>
     </form>
+    <div style="margin-top:20px;text-align:center"><a href="{{ route('login') }}">Customer sign in</a></div>
 </div>
 </body>
 </html>

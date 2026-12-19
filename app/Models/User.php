@@ -12,12 +12,63 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, HasRoles;
 
-    protected $fillable = ['name', 'email', 'password', 'status'];
+    protected $fillable = ['name', 'email', 'password', 'status', 'category'];
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
         return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
+    }
+
+    public const ADMIN_ROLES = ['Super Admin', 'Admin', 'Finance Manager', 'Support Manager'];
+
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole(self::ADMIN_ROLES);
+    }
+
+    public function scopeCustomers($query)
+    {
+        return $query->whereDoesntHave('roles', fn ($roles) => $roles->whereIn('name', self::ADMIN_ROLES));
+    }
+
+    public function pages()
+    {
+        return $this->hasMany(CustomerPage::class);
+    }
+
+    public function scopePublished($query)
+    {
+        return $query->where('users.status', 'active')->whereHas('pages', fn ($pages) => $pages
+            ->whereColumn('customer_pages.category', 'users.category')->where('published', true));
+    }
+
+    public function switchCategory(string $category): void
+    {
+        if ($category !== $this->category) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($category) {
+                $this->pages()->update(['published' => false]);
+                $this->update(['category' => $category]);
+            });
+        }
+    }
+
+    public function currentPage(): CustomerPage
+    {
+        return $this->pages()->firstOrCreate(
+            ['category' => $this->category],
+            ['public_id' => \Illuminate\Support\Str::uuid()->toString(), 'display_name' => $this->name]
+        );
+    }
+
+    public function activeWorkspaces()
+    {
+        return $this->workspaces()->wherePivot('status', 'active')->where('workspaces.status', 'active');
+    }
+
+    public function billingWorkspace()
+    {
+        return $this->ownedWorkspaces()->oldest('id')->first();
     }
 
     public function ownedWorkspaces()

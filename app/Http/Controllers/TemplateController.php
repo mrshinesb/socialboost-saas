@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CustomerPage;
+use App\Models\PageItem;
+use App\Models\PageTemplate;
+use App\Models\TemplateOrder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class TemplateController extends Controller
+{
+    private function customer(Request $request)
+    {
+        abort_if($request->user()->isAdmin(), 403);
+
+        return $request->user();
+    }
+
+    public function catalog(Request $request)
+    {
+        $user = $this->customer($request);
+        $page = $user->currentPage();
+        $templates = PageTemplate::forCustomer($user)->with(['orders' => fn ($q) => $q
+            ->where('user_id', $user->id)->latest('id')])->orderBy('price_minor')->get();
+
+        return view('customer.templates', compact('templates', 'page'));
+    }
+
+    public function preview(Request $request, int $template)
+    {
+        $user = $this->customer($request);
+        $preview = PageTemplate::forCustomer($user)->findOrFail($template);
+
+        return response()->view('customer.public', ['page' => $user->currentPage(), 'preview' => $preview,
+            'back' => route('templates.index')])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function select(Request $request, int $template)
+    {
+        $user = $this->customer($request);
+        $data = $request->validate(['action' => ['required', 'in:apply,request'], 'price_minor' => ['required', 'integer', 'min:0']]);
+        $message = DB::transaction(function () use ($user, $template, $data) {
+            $design = PageTemplate::forCustomer($user)->lockForUpdate()->findOrFail($template);
+            $order = $design->orders()->where('user_id', $user->id)->whereIn('status', ['pending', 'approved'])->first();
+            if ($data['action'] === 'request') {
+                if ($order || ! $design->price_minor || $design->price_minor !== (int) $data['price_minor']) {
+                    throw ValidationException::withMessages(['template' => 'The price or request status changed. Please check the catalog.']);
+                }
+                $design->orders()->create(['user_id' => $user->id, 'price_minor' => $design->price_minor, 'status' => 'pending']);
+
+                return 'Request submitted. You can apply the template after approval.';
+            }
+            abort_if($design->price_minor && $order?->status !== 'approved', 403);
+            $page = $user->currentPage();
+            $page->template()->associate($design);
+            $page->save();
+
+            return 'Template applied. Your content and QR link are unchanged.';
+        });
+
+        return to_route('templates.index')->with('saved', $message);
+    }
+
+    public function withdraw(Request $request, int $order)
+    {
+        $user = $this->customer($request);
+        $updated = TemplateOrder::where('user_id', $user->id)->whereKey($order)->where('status', 'pending')
+            ->update(['status' => 'withdrawn']);
+        abort_unless($updated, 404);
+
+        return to_route('templates.index')->with('saved', 'Request withdrawn.');
+    }
+
+    public function admin()
+    {
+        $templates = PageTemplate::orderBy('category')->orderBy('price_minor')->get();
+        $orders = TemplateOrder::with(['template', 'user'])->where('status', 'pending')->oldest('id')->paginate(15);
+
+        return view('admin.templates.index', compact('templates', 'orders'));
+    }
+
+    public function form(?PageTemplate $template = null)
+    {
+        return view('admin.templates.form', ['template' => $template ?? new PageTemplate(['available' => true])]);
+    }
+
+    public function save(Request $request, ?PageTemplate $template = null)
+    {
+        $category = $template?->category ?? $request->validate(['category' => ['required', 'in:personal,cafe']])['category'];
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60', Rule::unique('page_templates')->where('category', $category)->ignore($template?->id)],
+            'layout' => ['required', Rule::in(array_keys(PageTemplate::LAYOUTS))],
+            'palette' => ['required', Rule::in(array_keys(PageTemplate::PALETTES))],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,999999.99'],
+            'available' => ['required', 'boolean'],
+        ]);
+        DB::transaction(function () use ($template, $category, $data) {
+            $design = $template ? PageTemplate::lockForUpdate()->findOrFail($template->id) : new PageTemplate;
+            $price = (int) round($data['price'] * 100);
+            if ($design->is_default && ($price || ! $data['available'])) {
+                throw ValidationException::withMessages(['price' => 'The default template must remain free and available.']);
+            }
+            if ($design->exists && $design->orders()->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['price' => 'Review pending requests before editing this template.']);
+            }
+            unset($data['price']);
+            $design->fill($data + ['category' => $category, 'price_minor' => $price])->save();
+        });
+
+        return to_route('admin.templates.index')->with('saved', 'Template saved.');
+    }
+
+    public function review(Request $request, int $order)
+    {
+        $decision = $request->validate(['decision' => ['required', 'in:approved,declined']])['decision'];
+        $updated = TemplateOrder::whereKey($order)->where('status', 'pending')->update([
+            'status' => $decision, 'reviewed_by' => $request->user()->id,
+        ]);
+        abort_unless($updated, 404);
+
+        return to_route('admin.templates.index')->with('saved', "Request $decision.");
+    }
+
+    public function sample(PageTemplate $template)
+    {
+        $cafe = $template->category === 'cafe';
+        $page = new CustomerPage(['category' => $template->category, 'display_name' => $cafe ? 'Café Sol' : 'Luna Studio',
+            'headline' => $cafe ? 'Daily · 8 am – 6 pm' : 'Independent design practice', 'location' => 'Madrid, Spain']);
+        $items = $cafe ? [['Flat white', 'Double espresso and steamed milk.', 3.5], ['Lemon cake', 'Almond sponge with lemon glaze.', 4], ['Iced tea', 'Peach and fresh mint.', 3]]
+            : [['Forma', 'Visual identity for a ceramics studio.'], ['North', 'Art direction for a travel journal.'], ['Field Notes', 'A collection of botanical prints.']];
+        $page->setRelation('items', collect($items)->map(fn ($row) => new PageItem(['title' => $row[0], 'description' => $row[1], 'price' => $row[2] ?? null])));
+
+        return view('customer.public',['page' => $page, 'preview' => $template, 'back' => route('admin.templates.index')]);
+    }
+}

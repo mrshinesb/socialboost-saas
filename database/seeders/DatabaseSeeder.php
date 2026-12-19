@@ -51,6 +51,10 @@ class DatabaseSeeder extends Seeder
                 'status' => 'active',
             ]
         );
+        if (!$admin->wasRecentlyCreated && !$admin->hasRole('Super Admin')) {
+            throw new \RuntimeException('The configured admin email belongs to an existing non-admin account. Choose a different email.');
+        }
+
         $admin->assignRole('Super Admin');
 
         foreach ([

@@ -2,19 +2,19 @@
 @section('title', 'Dashboard')
 @section('heading', 'Dashboard')
 @section('content')
-    <h1 style="margin:0 0 6px">Platform overview</h1>
-    <p class="muted" style="margin:0 0 24px">Monitor SocialBoost customers, subscriptions and payments.</p>
+    <h1>Platform overview</h1>
     <div class="grid">
-        <div class="card"><div class="muted">Total users</div><div class="metric">{{ number_format($stats['users']) }}</div></div>
-        <div class="card"><div class="muted">Active users</div><div class="metric">{{ number_format($stats['active_users']) }}</div></div>
-        <div class="card"><div class="muted">Active subscriptions</div><div class="metric">{{ number_format($stats['subscriptions']) }}</div></div>
-        <div class="card"><div class="muted">Connected social accounts</div><div class="metric">{{ number_format($stats['social_accounts']) }}</div></div>
+        @foreach($stats as $label => $count)
+            <div class="card"><div class="muted">{{ $label }}</div><div class="metric">{{ number_format($count) }}</div></div>
+        @endforeach
     </div>
-    <div class="card" style="margin-top:18px">
-        <div class="muted">Successful payments</div>
-        <div class="metric">{{ number_format($stats['successful_payments']) }}</div>
-        <p class="muted">Recorded gross payment volume: minor units across currencies. Add currency-specific aggregation before displaying this as revenue.</p>
-    </div>
+    @if($customers !== null)
+        <section class="card block">
+            <div class="row"><h2>Latest customers</h2><a href="{{ route('admin.customers.index') }}">All customers →</a></div>
+            @include('admin.customers.table')
+        </section>
+    @endif
+    @if($recentPayments !== null)
     <div class="card" style="margin-top:18px">
         <h3 style="margin-top:0">Recent transactions</h3>
         <table class="table">
@@ -34,4 +34,5 @@
             </tbody>
         </table>
     </div>
+    @endif
 @endsection

@@ -23,7 +23,7 @@ class DashboardController extends Controller
             'connected_accounts' => $workspace->socialAccounts()->where('status', 'connected')->count(),
             'total_posts' => $workspace->posts()->count(),
             'scheduled_posts' => $workspace->posts()->whereHas('schedule', fn ($q) => $q->where('status', 'scheduled'))->count(),
-            'subscription' => $workspace->subscriptions()->with('plan')->latest()->first(),
+            'subscription' => $workspace->currentSubscription()->with('plan')->first(),
         ]);
     }
 }
