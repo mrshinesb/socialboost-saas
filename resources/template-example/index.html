@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/main.css">
+<title>Atelier</title>
+</head>
+<body>
+<header><span>✳ &nbsp; {{name}}</span><span>{{location}}</span></header>
+<main>
+    <section class="intro">
+        <div>
+            <h1>{{name}}</h1>
+            <h2>{{headline}}</h2>
+            <p>{{bio}}</p>
+            <a href="{{website}}">Visit website ↗</a>
+        </div>
+        <div class="art"></div>
+    </section>
+    <section class="grid">
+        <article data-sb-repeat="items">
+            <img src="{{item.image}}" alt="{{item.title}}">
+            <h3>{{item.title}} <small>{{item.price}}</small></h3>
+            <p>{{item.description}}</p>
+            <a href="{{item.url}}">View project ↗</a>
+        </article>
+    </section>
+</main>
+</body>
+</html>

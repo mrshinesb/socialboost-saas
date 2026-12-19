@@ -23,7 +23,8 @@ class PlanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->post('/register', ['category' => 'cafe', 'name' => 'Corner', 'email' => 'corner@example.org', 'password' => 'sample-password', 'password_confirmation' => 'sample-password'])->assertRedirect('/dashboard');
+        $free = SubscriptionPlan::create(['name' => 'Free', 'slug' => 'free']);
+        $this->registerVerified(['plan_id' => $free->id, 'category' => 'cafe', 'name' => 'Corner', 'email' => 'corner@example.org', 'password' => 'sample-password', 'password_confirmation' => 'sample-password']);
         $this->customer = User::sole();
         $this->admin = User::factory()->create(['status' => 'active']);
         $this->admin->assignRole(Role::create(['name' => 'Admin']));
@@ -173,7 +174,7 @@ class PlanTest extends TestCase
     public function test_bulk_code_reserves_for_one_customer_and_can_only_be_redeemed_once(): void
     {
         $this->post('/logout');
-        $this->post('/register', ['name' => 'Second', 'email' => 'second@example.org', 'password' => 'sample-password', 'password_confirmation' => 'sample-password', 'category' => 'personal'])->assertRedirect('/dashboard');
+        $this->registerVerified(['plan_id' => SubscriptionPlan::where('slug', 'free')->value('id'), 'name' => 'Second', 'email' => 'second@example.org', 'password' => 'sample-password', 'password_confirmation' => 'sample-password', 'category' => 'personal']);
         $other = User::where('email', 'second@example.org')->sole();
         $this->actingAs($this->admin)->post('/admin/promos/bulk', ['quantity' => 1, 'discount_type' => 'fixed', 'value' => '3.50', 'is_active' => 1])->assertRedirect();
         $code = PromoCode::sole();
@@ -182,7 +183,7 @@ class PlanTest extends TestCase
         $this->actingAs($this->customer)->post($path, $data)->assertRedirect('/dashboard/plans');
         $pending = $this->customer->billingWorkspace()->pendingSubscription;
         $this->actingAs($other)->post($path, $data)->assertSessionHasErrors('promo_code');
-        $this->actingAs($this->admin)->get('/admin/promos')->assertSee('Reserved');
+        $this->actingAs($this->admin)->get('/admin/promos')->assertSee('Reserved')->assertDontSee('User #');
         $this->actingAs($this->customer)->delete("/dashboard/plans/request/$pending->id")->assertRedirect('/dashboard/plans');
         $this->actingAs($other)->post($path, $data)->assertRedirect('/dashboard/plans');
         $pending = $other->billingWorkspace()->pendingSubscription;
@@ -190,10 +191,19 @@ class PlanTest extends TestCase
         $this->actingAs($this->customer)->post($path, $data)->assertRedirect('/dashboard/plans');
         $pending = $this->customer->billingWorkspace()->pendingSubscription;
         $this->actingAs($this->admin)->patch("/admin/plans/requests/$pending->id", ['decision' => 'approve'])->assertRedirect('/admin/plans');
-        $this->get('/admin/promos')->assertSee('Used up');
+        $profile = route('admin.customers.show', $this->customer);
+        foreach (['/admin/promos', "/admin/promos?batch=$code->batch_id"] as $list) {
+            $this->get($list)->assertOk()->assertSee('Used up')->assertSee('Used by')
+                ->assertSee('href="'.$profile.'">User #'.$this->customer->id.'</a>', false)
+                ->assertDontSee("User #$other->id");
+        }
+        $this->get($profile)->assertOk()->assertSee($this->customer->email);
+        $this->admin->revokePermissionTo('users.view');
+        $this->get('/admin/promos')->assertOk()->assertDontSee('Used by')->assertDontSee($profile);
+        $this->admin->givePermissionTo('users.view');
         $this->put("/admin/plans/customers/$other->id/assign", $data + ['plan_id' => $this->pro->id])->assertSessionHasErrors('promo_code');
         $this->actingAs($other)->post($path, $data)->assertSessionHasErrors('promo_code');
         $this->assertDatabaseCount('promo_redemptions', 1);
-        $this->assertSame(1,$code->refresh()->redeemed_count);
+        $this->assertSame(1, $code->refresh()->redeemed_count);
     }
 }

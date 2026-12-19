@@ -18,7 +18,7 @@
         @auth
             <form class="identity" method="post" action="{{ route('logout') }}">
                 @csrf
-                <a href="{{ route('plans') }}">Plans</a>
+                @unless(auth()->user()->needsVerification())<a href="{{ route('plans') }}">Plans</a>@endunless
                 <span>{{ auth()->user()->name }}</span>
                 <button class="secondary">Sign out</button>
             </form>

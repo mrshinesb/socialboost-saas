@@ -95,3 +95,21 @@ label select{margin-top:6px;display:block;width:100%}
 .promo label{margin:0}
 .promo input:not([type=checkbox]){flex:1;min-width:145px;margin:0;text-transform:uppercase}
 .dashboard p[role=alert]{color:#a12743}
+.social-options,.password-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.social-options,.connected{margin-top:18px}
+.social-options>*{display:grid;place-items:center;text-align:center;padding:11px 6px;font-size:13px;border-radius:10px;border:1px solid #d6d4e4;background:white;margin:0}
+.social-options button:disabled{background:#eeeef6;color:#65657b;cursor:not-allowed}
+.or-email{display:flex;align-items:center;gap:12px;color:#666381;font-size:13px;margin:17px 0}
+.or-email:before,.or-email:after{content:'';height:1px;background:#d6d4e4;flex:1}
+.signup-note,#promo-result{font-size:13px;margin-top:6px}
+.connected{background:#ece9ff;padding:14px;border-radius:12px}
+.connected button{display:block;margin-top:6px;padding:4px 0}
+.code-row{display:flex;align-items:stretch;gap:8px;margin-top:6px}
+.code-row input:not([type=checkbox]){min-width:0;margin:0}
+.code-row button:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:440px){.password-pair,.social-options{grid-template-columns:1fr;gap:4px}}
+.access{width:min(92%,460px);margin:8vh auto;padding:clamp(20px,4vw,36px)}
+.access .switch{margin-bottom:0}
+.captcha-row,.recovery-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px}
+.captcha-row img{border-radius:8px;max-width:100%;height:auto}
+.recovery-links{margin-top:18px}

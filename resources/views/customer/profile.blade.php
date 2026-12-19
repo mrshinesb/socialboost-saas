@@ -14,6 +14,28 @@
             <label class="remember"><input type="checkbox" name="published" value="1" @checked(old('published', $page->published))>Publish my profile and {{ $page->cafe() ? 'menu' : 'projects' }} on the web</label>
             <button>Save profile</button>
         </form>
+        <aside style="display:grid;gap:18px;min-width:0">
+        <section class="card"><h2>Sign-in details</h2><p>Username <strong>{{ auth()->user()->username }}</strong></p><p>{{ auth()->user()->email }}</p></section>
+        @unless($page->cafe())
+            <section class="card">
+                <h2>Profile video</h2>
+                <p>Shown on your published page when Kinetic is applied. Preview it in <a href="{{ route('templates.index') }}">Templates</a>.</p>
+                @if($page->profile_video)
+                    <video controls playsinline muted style="width:100%;margin-top:16px;border-radius:12px" src="{{ route('page.video',$page->public_id) }}?v={{ $page->updated_at->timestamp }}"></video>
+                    <form method="post" action="{{ route('profile.video.delete') }}">
+                        @csrf @method('DELETE')
+                        <button class="remove">Remove video</button>
+                    </form>
+                @endif
+                <form method="post" enctype="multipart/form-data" action="{{ route('profile.video') }}">
+                    @csrf
+                    <label>MP4 (H.264) · up to 5 seconds and 5 MB
+                        <input type="file" name="video" accept="video/mp4" required>
+                    </label>
+                    <button>{{ $page->profile_video ? 'Replace video' : 'Upload video' }}</button>
+                </form>
+            </section>
+        @endunless
         <form class="card" method="post" action="{{ route('category') }}">
             @csrf @method('PUT')
             <h2>Account category</h2>
@@ -24,5 +46,6 @@
             </select></label>
             <button>Switch category</button>
         </form>
+        </aside>
     </div>
 @endsection

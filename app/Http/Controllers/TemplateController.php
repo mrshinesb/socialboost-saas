@@ -93,8 +93,8 @@ class TemplateController extends Controller
         $category = $template?->category ?? $request->validate(['category' => ['required', 'in:personal,cafe']])['category'];
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('page_templates')->where('category', $category)->ignore($template?->id)],
-            'layout' => ['required', Rule::in(array_keys(PageTemplate::LAYOUTS))],
-            'palette' => ['required', Rule::in(array_keys(PageTemplate::PALETTES))],
+            'layout' => $template?->package_id ? ['exclude'] : ['required', Rule::in(array_keys(PageTemplate::LAYOUTS)), Rule::when($category !== 'personal', 'not_in:kinetic')],
+            'palette' => $template?->package_id ? ['exclude'] : ['required', Rule::in(array_keys(PageTemplate::PALETTES))],
             'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,999999.99'],
             'available' => ['required', 'boolean'],
         ]);
@@ -125,6 +125,13 @@ class TemplateController extends Controller
         return to_route('admin.templates.index')->with('saved', "Request $decision.");
     }
 
+    public function kinetic()
+    {
+        $template = PageTemplate::where('category', 'personal')->where('layout', 'kinetic')->where('available', true)->oldest('id')->firstOrFail();
+
+        return $this->sample($template);
+    }
+
     public function sample(PageTemplate $template)
     {
         $cafe = $template->category === 'cafe';
@@ -134,6 +141,8 @@ class TemplateController extends Controller
             : [['Forma', 'Visual identity for a ceramics studio.'], ['North', 'Art direction for a travel journal.'], ['Field Notes', 'A collection of botanical prints.']];
         $page->setRelation('items', collect($items)->map(fn ($row) => new PageItem(['title' => $row[0], 'description' => $row[1], 'price' => $row[2] ?? null])));
 
-        return view('customer.public',['page' => $page, 'preview' => $template, 'back' => route('admin.templates.index')]);
+        $back = request()->routeIs('admin.*') ? route('admin.templates.index') : (auth()->check() ? route('templates.index') : route('register'));
+
+        return view('customer.public', ['page' => $page, 'preview' => $template, 'back' => $back]);
     }
 }

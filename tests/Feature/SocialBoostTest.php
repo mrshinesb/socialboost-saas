@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
@@ -50,12 +51,18 @@ class SocialBoostTest extends TestCase
 
     public function test_workspace_access_with_a_bearer_token(): void
     {
-        $registration = $this->postJson('/api/v1/auth/register', [
+        $free = SubscriptionPlan::create(['name' => 'Free', 'slug' => 'free']);
+        $this->getJson('/api/v1/plans')->assertOk()->assertJsonPath('0.id', $free->id);
+        $registration = $this->postJson('/api/v1/auth/register', $this->captchaFields() + [
+            'plan_id' => $free->id,
             'name' => 'Test', 'email' => 'test@example.org', 'workspace_name' => 'Example',
             'password' => 'test-password', 'password_confirmation' => 'test-password',
         ])->assertCreated();
         $id = $registration->json('workspace.id');
         $this->withToken($registration->json('token'));
+        $this->getJson('/api/v1/workspaces')->assertForbidden();
+        User::sole()->markEmailAsVerified();
+        auth()->forgetGuards();
         $this->getJson('/api/v1/workspaces')->assertOk()->assertJsonCount(1);
         $this->getJson("/api/v1/dashboard?workspace_id=$id")->assertOk()->assertJsonPath('workspace.id', $id);
         $this->getJson('/api/v1/dashboard?workspace_id=999')->assertForbidden();

@@ -32,11 +32,48 @@
     <section class="form">
         <h1>{{ $register ? 'Create your account' : 'Welcome back' }}</h1>
         <p>{{ $register ? 'Choose what you want to share.' : 'Sign in to manage your page.' }}</p>
-        <form method="post" action="{{ route($register ? 'register' : 'login') }}">
+        @if(session('status'))<p role="status">{{ session('status') }}</p>@endif
+        @error('social')<small role="alert">{{ $message }}</small>@enderror
+        @if($identity)
+            <form method="post" action="{{ route('social.reset') }}" class="connected">
+                @csrf
+                <b>{{ ucfirst($identity['provider']) }}</b> · {{ $identity['email'] }}
+                <button class="secondary">Use email instead</button>
+            </form>
+            @error('email')<small role="alert">{{ $message }}</small>@enderror
+        @else
+            <div class="social-options">
+                @foreach($providers as $provider=>$enabled)
+                    @if($enabled)
+                        <a href="{{ route('social.redirect',$provider) }}">Continue with {{ ucfirst($provider) }}</a>
+                    @else
+                        <button disabled>{{ ucfirst($provider) }} · Unavailable</button>
+                    @endif
+                @endforeach
+            </div>
+            <div class="or-email">Or use email</div>
+        @endif
+        <form method="post" action="{{ route($register ? 'register.store' : 'login') }}">
             @csrf
             @if($register)
-                <label>Your name or café name<input name="name" autocomplete="name" value="{{ old('name') }}" maxlength="120" required></label>
+                <label>Your name or café name<input name="name" autocomplete="name" value="{{ old('name',$identity['name'] ?? '') }}" maxlength="120" required></label>
+                <label>Username (optional)<input name="username" autocomplete="username" value="{{ old('username') }}" pattern="[a-zA-Z0-9_]{3,32}" maxlength="32" placeholder="Choose one or get one automatically"></label>
+                <p class="signup-note">3–32 letters, numbers or underscores.</p>
+                @error('username')<small role="alert">{{ $message }}</small>@enderror
                 @error('name')<small role="alert">{{ $message }}</small>@enderror
+            @endif
+            @unless($identity)
+                <label>{{ $register ? 'Email address' : 'Email or username' }}<input name="email" type="{{ $register ? 'email' : 'text' }}" autocomplete="{{ $register ? 'email' : 'username' }}" value="{{ old('email') }}" maxlength="255" required></label>
+                @error('email')<small role="alert">{{ $message }}</small>@enderror
+                <div @class(['password-pair'=>$register])>
+                    <label>Password<input name="password" type="password" autocomplete="{{ $register ? 'new-password' : 'current-password' }}" @if($register) minlength="10" placeholder="10+ characters" @endif required></label>
+                    @if($register)
+                        <label>Confirm password<input type="password" name="password_confirmation" autocomplete="new-password" minlength="10" required></label>
+                    @endif
+                </div>
+                @error('password')<small role="alert">{{ $message }}</small>@enderror
+            @endunless
+            @if($register)
                 <label>Account category
                     <select name="category" required>
                         <option value="personal" @selected(old('category') === 'personal')>Personal · Portfolio</option>
@@ -44,18 +81,42 @@
                     </select>
                 </label>
                 @error('category')<small role="alert">{{ $message }}</small>@enderror
-            @endif
-            <label>Email address<input name="email" type="email" autocomplete="email" value="{{ old('email') }}" maxlength="255" required></label>
-            @error('email')<small role="alert">{{ $message }}</small>@enderror
-            <label>Password<input name="password" type="password" autocomplete="{{ $register ? 'new-password' : 'current-password' }}" @if($register) minlength="10" placeholder="At least 10 characters" @endif required></label>
-            @error('password')<small role="alert">{{ $message }}</small>@enderror
-            @if($register)
-                <label>Confirm password<input type="password" name="password_confirmation" autocomplete="new-password" required></label>
+                <label>Choose a plan
+                    <select name="plan_id" id="signup-plan" required>
+                        <option value="">Select a plan</option>
+                        @foreach($plans as $plan)
+                            <option value="{{ $plan->id }}" @selected(old('plan_id') == $plan->id)>{{ $plan->name }} · {{ $plan->rate() }} · {{ $plan->itemLimit() ?? 'Unlimited' }} items</option>
+                        @endforeach
+                    </select>
+                </label>
+                @error('plan_id')<small role="alert">{{ $message }}</small>@enderror
+                <p class="signup-note">Paid plans require approval. You’ll have Free access while you wait.</p>
+                <label for="signup-code">Promo code (optional)</label>
+                <div class="code-row">
+                    <input name="promo_code" id="signup-code" value="{{ old('promo_code') }}" placeholder="Enter promo code" maxlength="40">
+                    <button class="secondary" type="button" id="check-code" data-url="{{ route('register.promo') }}" hidden>Check code</button>
+                </div>
+                <input type="hidden" name="quoted_minor" id="signup-quote">
+                <div role="status" id="promo-result"></div>
+                @error('promo_code')<small role="alert">{{ $message }}</small>@enderror
+                <label for="captcha">Enter the six digits in the image</label>
+                <div class="captcha-row">
+                    <img width="204" height="62" id="captcha-image" alt="Six-digit CAPTCHA" src="{{ $captcha['image'] }}">
+                    <button class="secondary" id="new-captcha" type="button" data-url="{{ route('captcha') }}">New code</button>
+                </div>
+                <input type="hidden" id="captcha-id" name="captcha_id" value="{{ $captcha['captcha_id'] }}">
+                <input id="captcha" name="captcha" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+                <small id="captcha-error" role="alert">{{ $errors->first('captcha') ?: $errors->first('captcha_id') }}</small>
+                <p class="signup-note">We’ll email you a verification link to finish registration.</p>
+                <script defer src="{{ asset('signup.js') }}"></script>
             @else
                 <label class="remember"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Keep me signed in</label>
             @endif
             <button>{{ $register ? 'Create account' : 'Sign in' }} &nbsp; →</button>
         </form>
+        @unless($register)
+            <div class="recovery-links"><a href="{{ route('password.request') }}">Forgot password?</a><a href="{{ route('username.request') }}">Forgot username?</a></div>
+        @endunless
         <p class="switch">{{ $register ? 'Already have an account?' : 'New to SocialBoost?' }}
             <a href="{{ route($register ? 'login' : 'register') }}">{{ $register ? 'Sign in' : 'Create an account' }}</a>
         </p>

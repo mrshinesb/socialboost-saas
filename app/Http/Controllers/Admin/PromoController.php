@@ -17,11 +17,20 @@ class PromoController extends Controller
     {
         $batch = $request->validate(['batch' => ['nullable', 'uuid']])['batch'] ?? null;
         $promos = PromoCode::withExists('pendingRequests')->latest('id');
+        $showUsers = $request->user()->can('users.view');
+        if ($showUsers) {
+            $promos->with(['redemptions' => fn ($query) => $query
+                ->select('promo_code_id', 'user_id')
+                ->selectRaw('MAX(redeemed_at) as redeemed_at')
+                ->groupBy('promo_code_id', 'user_id')
+                ->orderByDesc('redeemed_at')]);
+        }
         if ($batch) {
             $promos->where('batch_id', $batch);
         }
 
         return view('admin.promos.index', [
+            'showUsers' => $showUsers,
             'batch' => $batch,
             'promos' => $promos->paginate(20)->withQueryString(),
             'names' => SubscriptionPlan::pluck('name', 'slug'),

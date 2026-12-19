@@ -19,8 +19,11 @@ class AuthController extends Controller
         $token = $user->createToken('socialboost-mobile')->plainTextToken;
 
         return response()->json([
+            'verification_required' => true,
             'user' => $user,
             'workspace' => $workspace,
+            'subscription' => $workspace->currentSubscription,
+            'pending_subscription' => $workspace->pendingSubscription,
             'token' => $token,
             'token_type' => 'Bearer',
         ], 201);
@@ -29,12 +32,12 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $data = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user = User::where('email', $data['email'])->first();
+        $user = str_contains($data['email'], '@') ? User::where('email', $data['email'])->first() : User::where('username', strtolower($data['email']))->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['The supplied credentials are incorrect.']]);

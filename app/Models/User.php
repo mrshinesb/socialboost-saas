@@ -2,18 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'status', 'category'];
-    protected $hidden = ['password', 'remember_token'];
+    protected $fillable = ['name', 'email', 'password', 'status', 'category', 'username'];
+
+    protected $hidden = ['password', 'remember_token', 'social_id', 'social_provider', 'verification_required'];
 
     protected function casts(): array
     {
@@ -46,7 +50,7 @@ class User extends Authenticatable
     public function switchCategory(string $category): void
     {
         if ($category !== $this->category) {
-            \Illuminate\Support\Facades\DB::transaction(function () use ($category) {
+            DB::transaction(function () use ($category) {
                 $this->pages()->update(['published' => false]);
                 $this->update(['category' => $category]);
             });
@@ -57,7 +61,7 @@ class User extends Authenticatable
     {
         return $this->pages()->firstOrCreate(
             ['category' => $this->category],
-            ['public_id' => \Illuminate\Support\Str::uuid()->toString(), 'display_name' => $this->name]
+            ['public_id' => Str::uuid()->toString(), 'display_name' => $this->name]
         );
     }
 
@@ -80,6 +84,11 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Workspace::class, 'workspace_members')
             ->withPivot(['role', 'status'])->withTimestamps();
+    }
+
+    public function needsVerification(): bool
+    {
+        return $this->verification_required && ! $this->hasVerifiedEmail();
     }
 
     public function isActive(): bool

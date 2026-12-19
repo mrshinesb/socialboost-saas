@@ -14,6 +14,10 @@
                 <option value="{{ $value }}" @selected(old('category',$template->category)===$value)>{{ $label }}</option>
             @endforeach
         </select></label>
+        @if($template->package_id)
+            @if(session('saved'))<p role="status" class="badge good">{{ session('saved') }}</p>@endif
+            <p>Imported HTML/CSS · <a href="{{ route('admin.templates.preview',$template) }}" target="_blank" rel="noopener">Preview template ↗</a></p>
+        @else
         @foreach(['layout'=>$template::LAYOUTS,'palette'=>$template::PALETTES] as $field=>$options)
             <label>{{ ucfirst($field) }}<select name="{{ $field }}">
                 @foreach($options as $value=>$label)
@@ -21,6 +25,7 @@
                 @endforeach
             </select></label>
         @endforeach
+        @endif
         <label>One-time price (€)<input type="number" required name="price" value="{{ old('price',$template->price_minor/100) }}" step="0.01" min="0" max="999999.99" @readonly($template->is_default)></label>
         <label>Availability<select name="available">
             <option value="1">Available</option>

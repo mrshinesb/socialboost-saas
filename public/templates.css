@@ -51,3 +51,10 @@
 .theme-night .gallery p{color:#e1e3ec}
 .theme-night .section-title{margin-top:0}
 @media(max-width:720px){.theme-night .dashboard{grid-template-columns:1fr}.preview-strip{flex-wrap:wrap}}
+.palette-ember{--ink:#9c3210;--light:#ffc2ac}
+.swatch.theme-kinetic{background:#f8f7f3}
+.theme-kinetic .mini-hero{position:relative;font-size:clamp(18px,2.1vw,30px);letter-spacing:-.07em;border-radius:0;color:#181917;background:transparent;padding:10px 55% 0 0;flex:1.7}
+.theme-kinetic .mini-hero:after{inset:0 0 0 auto;height:100%;width:51%;transform:none;border-radius:5px;background:center/cover url(kinetic/study-0.jpg)}
+.theme-kinetic .mini-items div{color:transparent;background:center/cover url(kinetic/study-1.jpg)}
+.theme-kinetic .mini-items div:nth-child(2){background-image:url(kinetic/study-2.jpg)}
+.theme-kinetic .mini-items div:nth-child(3){background-image:url(kinetic/study-3.jpg)}

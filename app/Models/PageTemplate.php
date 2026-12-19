@@ -6,11 +6,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class PageTemplate extends Model
 {
-    public const LAYOUTS = ['classic' => 'Classic grid', 'editorial' => 'Editorial list', 'night' => 'Dark split'];
+    public const LAYOUTS = ['classic' => 'Classic grid', 'editorial' => 'Editorial list', 'night' => 'Dark split', 'kinetic' => 'Kinetic · Motion portfolio'];
 
-    public const PALETTES = ['iris' => 'Iris', 'pine' => 'Pine', 'clay' => 'Terracotta', 'sea' => 'Ocean'];
+    public const PALETTES = ['iris' => 'Iris', 'pine' => 'Pine', 'clay' => 'Terracotta', 'sea' => 'Ocean', 'ember' => 'Ember'];
 
     protected $fillable = ['name', 'category', 'palette', 'layout', 'price_minor', 'available'];
+
+    public function layoutLabel(): string
+    {
+        return $this->package_id ? 'Imported HTML/CSS' : self::LAYOUTS[$this->layout];
+    }
 
     public function price(): string
     {

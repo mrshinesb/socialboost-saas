@@ -15,8 +15,11 @@
             <section class="card design-card {{ $current ? 'chosen' : '' }}">
                 @include('template-swatch', ['previewUrl'=>route('templates.preview',$template)])
                 <div class="bar"><h2>{{ $template->name }}</h2><strong>{{ $template->price() }}</strong></div>
-                <p>{{ $template::LAYOUTS[$template->layout] }} @if($owned) · Unlocked @endif</p>
-                <a class="preview-link" href="{{ route('templates.preview',$template) }}">Preview with my content →</a>
+                <p>{{ $template->layoutLabel() }} @if($owned) · Unlocked @endif</p>
+                @if($template->layout === 'kinetic')
+                    <p>Animated project gallery and a 5-second profile video. <a href="{{ route('profile') }}">Upload your intro →</a></p>
+                @endif
+                <a class="preview-link"  href="{{ route('templates.preview',$template) }}">Preview with my content →</a>
                 @if($current)
                     <div class="current-design">Current template</div>
                 @elseif($order?->status === 'pending')

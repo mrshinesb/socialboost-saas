@@ -46,6 +46,7 @@ class DatabaseSeeder extends Seeder
         $admin = User::firstOrCreate(
             ['email' => $adminEmail],
             [
+                'username' => 'admin'.strtolower(\Illuminate\Support\Str::random(10)),
                 'name' => env('SOCIALBOOST_ADMIN_NAME', 'SocialBoost Admin'),
                 'password' => Hash::make($adminPassword),
                 'status' => 'active',

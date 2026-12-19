@@ -3,7 +3,7 @@
 @section('heading','Design')
 @section('content')
     <link rel="stylesheet" href="{{ asset('templates.css') }}">
-    <div class="row"><h1>Templates</h1><a class="btn" href="{{ route('admin.templates.create') }}">+ New template</a></div>
+    <div class="row"><h1>Templates</h1><a href="{{ route('admin.templates.import') }}">Import template ZIP</a><a class="btn" href="{{ route('admin.templates.create') }}">+ New template</a></div>
     @if(session('saved'))<p role="status" class="badge good">{{ session('saved') }}</p>@endif
     <section class="card block">
         <h2>Unlock requests ({{ $orders->total() }})</h2>
@@ -33,7 +33,7 @@
                 <section class="card design-card">
                     @include('template-swatch',['previewUrl'=>route('admin.templates.preview',$template)])
                     <div class="row"><strong>{{ $template->name }}</strong><span class="badge">{{ $template->price() }}</span></div>
-                    <p class="muted">{{ $template::LAYOUTS[$template->layout] }} · {{ $template->is_default ? 'Default' : ($template->available ? 'Available' : 'Hidden') }}</p>
+                    <p class="muted">{{ $template->layoutLabel() }} · {{ $template->is_default ? 'Default' : ($template->available ? 'Available' : 'Hidden') }}</p>
                     <div class="row">
                         <a href="{{ route('admin.templates.preview',$template) }}">Preview</a>
                         <a href="{{ route('admin.templates.edit',$template) }}">Edit template →</a>

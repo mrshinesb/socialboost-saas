@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -20,9 +21,15 @@ class CustomerTest extends TestCase
         'password_confirmation' => 'example-password',
     ];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->registration['plan_id'] = SubscriptionPlan::create(['name' => 'Free', 'slug' => 'free'])->id;
+    }
+
     public function test_customer_using_admin_login_reaches_only_the_customer_dashboard(): void
     {
-        $this->post('/register', $this->registration);
+        $this->registerVerified($this->registration);
         $this->post('/logout');
         $this->get('/admin/login')->assertOk()->assertSee('Customer sign in');
         $this->post('/admin/login', $this->registration)->assertRedirect('/dashboard');
@@ -35,7 +42,7 @@ class CustomerTest extends TestCase
         Storage::fake('local');
         $this->get('/dashboard')->assertRedirect('/login');
         $this->get('/register')->assertOk()->assertSee('Account category');
-        $this->post('/register', $this->registration)->assertRedirect('/dashboard');
+        $this->registerVerified($this->registration);
         $this->get('/dashboard')->assertOk()->assertSee('Profile Settings')->assertSee('My QR')->assertDontSee('My Shop');
         $this->get('/dashboard/profile')->assertOk()->assertSee('Professional headline');
         $this->post('/dashboard/items', ['title' => 'Spring', 'photo' => UploadedFile::fake()->image('test.jpg')])->assertRedirect('/dashboard');
@@ -58,7 +65,7 @@ class CustomerTest extends TestCase
 
     public function test_cafe_menu_is_separate_from_personal_projects(): void
     {
-        $this->post('/register', ['category' => 'cafe'] + $this->registration)->assertRedirect('/dashboard');
+        $this->registerVerified(['category' => 'cafe'] + $this->registration);
         $this->get('/dashboard')->assertOk()->assertSee('My Shop')->assertSee('Profile')->assertSee('My QR')->assertDontSee('Portfolio');
         $this->get('/dashboard/profile')->assertOk()->assertSee('Opening hours');
         $this->post('/dashboard/items', ['title' => 'Coffee'])->assertSessionHasErrors('price');
@@ -80,7 +87,7 @@ class CustomerTest extends TestCase
 
     public function test_customer_cannot_manage_another_users_content(): void
     {
-        $this->post('/register', $this->registration);
+        $this->registerVerified($this->registration);
         $this->post('/dashboard/items', ['title' => 'Private project']);
         $id = User::sole()->currentPage()->items()->sole()->id;
         $this->actingAs(User::factory()->create(['category' => 'personal', 'status' => 'active']));
@@ -96,7 +103,7 @@ class CustomerTest extends TestCase
             ->assertSessionHasErrors('password');
         $this->assertDatabaseCount('workspaces', 0);
         User::factory()->create(['email' => $this->registration['email'], 'status' => 'inactive']);
-        $this->post('/register', $this->registration)->assertSessionHasErrors('email');
+        $this->post('/register', $this->registration + $this->captchaFields())->assertSessionHasErrors('email');
         $this->post('/login', ['password' => 'password'] + $this->registration)->assertSessionHasErrors('email');
         $this->assertGuest();
     }

@@ -8,6 +8,7 @@ Use PHP 8.2 or newer with GD, PDO SQLite and Composer. From the project root on 
 
 ```bash
 composer install
+npm ci
 cp -n .env.example .env
 php artisan key:generate
 touch database/database.sqlite
@@ -20,19 +21,36 @@ SQLite is the default. To use MySQL instead, configure the database connection i
 ```bash
 php artisan migrate --seed
 php artisan test
-php artisan serve
+npm run serve
 ```
 
 Visit [admin login](http://127.0.0.1:8000/admin/login) and sign in with the seeded credentials. The Blade pages run without a frontend build.
 
 ## Customer access
 
-Choose Personal or Café at [registration](http://127.0.0.1:8000/register). Existing customers can [sign in](http://127.0.0.1:8000/login) to manage their [dashboard](http://127.0.0.1:8000/dashboard).
+Choose Personal or Café and select a plan at [registration](http://127.0.0.1:8000/register). Enter an optional promo code and use Check code to preview the first period. Existing customers can [sign in](http://127.0.0.1:8000/login) to manage their [dashboard](http://127.0.0.1:8000/dashboard).
 
 - Personal accounts have Portfolio, Profile Settings and My QR. Projects can include photos and links.
 - Café accounts have My Shop, Profile and My QR. Menu items use EUR prices.
 - Pages start private. Publish in the profile editor to share the page and its current items. Switching categories hides the old page and keeps its content for later.
 - My QR downloads a PNG for the current page. Generate it on the deployed site before printing. Localhost links only work on the host computer.
+
+### Account recovery and email verification
+
+Sign in with an email address or username. New customers can choose a username or receive an automatically generated one. Existing accounts keep their access and receive a username of the form `member<ID>`. Customers can see it in Profile Settings. Use [Forgot username](http://127.0.0.1:8000/forgot-username) or [Forgot password](http://127.0.0.1:8000/forgot-password) with the registered email address.
+
+New email and social registrations must complete the local six-digit image CAPTCHA, then open a signed verification link while signed in to the same account. CAPTCHA challenges expire after 10 minutes. Verification and password reset links expire after 60 minutes. The verification page includes a resend option.
+
+The local `MAIL_MAILER=log` setting writes emails to `storage/logs/laravel.log`. Treat that file as private. For delivery to inboxes, configure the SMTP mailer and sender in `.env` and set `APP_URL` to the application's actual origin. Run `php artisan config:clear` after changing local settings.
+
+### Social registration
+
+Google and Facebook use Laravel Socialite. Set `APP_URL` to the exact origin used in your browser. For each provider, configure the corresponding client ID and secret in the local `.env` using the variable names in `.env.example`. Register the matching callback URL with the provider. The local defaults are
+
+- Google uses `http://127.0.0.1:8000/auth/google/callback` with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- Facebook uses `http://127.0.0.1:8000/auth/facebook/callback` with `FACEBOOK_CLIENT_ID` and `FACEBOOK_CLIENT_SECRET`.
+
+For deployment use the HTTPS origin and matching redirect URIs. Run `php artisan config:clear` after changing local settings. Unconfigured providers remain disabled. A new social identity must finish registration within 15 minutes. Existing customers must use their original sign-in method. Accounts never link automatically by email.
 
 ## Page templates
 
@@ -40,9 +58,23 @@ Choose Personal or Café at [registration](http://127.0.0.1:8000/register). Exis
 
 [Template management](http://127.0.0.1:8000/admin/templates) requires the settings management permission. Admins can create combinations of the built-in layouts and palettes, edit EUR prices, hide templates and review requests. The price is a one-time amount independent of subscription plans. Confirm payment separately before approving a request. Approval unlocks the design for the account and the customer chooses when to apply it.
 
+### Import a project ZIP
+
+Open [Import project template](http://127.0.0.1:8000/admin/templates/import) with settings management access. Upload a static HTML/CSS ZIP up to 5 MB, choose Personal or Café, and enter a unique name and one-time EUR price. Check the preview and change availability to publish. The server requires PHP ZIP and DOM. Back up the private storage directory along with the database.
+
+Use [the example ZIP](http://127.0.0.1:8000/atelier-template.zip) or its source in `resources/template-example`. Include one UTF-8 `index.html` at the root or in a project folder. Use linked local stylesheets, local images and fonts. The importer allows up to 300 entries, 16 MB expanded, 512 KB HTML and 1 MB CSS. Use ordinary stylesheet links instead of CSS imports. The sandboxed page supports static HTML. Scripts, server-side code, forms, external asset URLs and embedded pages are excluded.
+
+Place `{{name}}`, `{{headline}}`, `{{location}}` and `{{bio}}` in text and `{{website}}` in a link href. Add `data-sb-repeat="items"` to one element to repeat it for each portfolio project or menu item. Use `{{item.title}}`, `{{item.description}}`, `{{item.price}}`, `src="{{item.image}}"` and `href="{{item.url}}"` inside that element. Without placeholders the content stays static.
+
+### Kinetic motion portfolio
+
+[Preview Kinetic](http://127.0.0.1:8000/templates/kinetic) with sample content. Kinetic is a €30 one-time Personal template. Apply it from Templates after approval. In Profile Settings upload a H.264 MP4 up to 5 seconds and 5,000,000 bytes. Uploads use private local storage. Public playback requires a published page with Kinetic applied. Removing a video restores the bundled animation. Reduced-motion preferences disable autoplay.
+
+Run `npm ci` to install FFprobe or set `FFPROBE_PATH` to a system FFprobe binary. PHP needs process execution enabled. For local development, `npm run serve` raises the PHP upload ceiling on port 8000. Set PHP upload and request limits to at least 6 MB and 8 MB respectively on deployment.
+
 ## Subscription plans
 
-Customers use [Plans](http://127.0.0.1:8000/dashboard/plans) to compare plans and request or withdraw a change. The original workspace owned by the account holds its subscription across categories. New registrations start on Free. The default limits per page are 5 items on Free, 50 on Pro and unlimited on Business.
+Customers use [Plans](http://127.0.0.1:8000/dashboard/plans) to compare plans and request or withdraw a change. The original workspace owned by the account holds its subscription across categories. Free selections activate immediately. Paid selections create a pending request and give Free access until approval. The default limits per page are 5 items on Free, 50 on Pro and unlimited on Business.
 
 Staff with subscription management permission can [manage plans](http://127.0.0.1:8000/admin/plans) and review requests. Staff with customer access can also assign a plan from customer details if they have subscription management permission. Approval or direct assignment activates the plan immediately. Prices are informational. No payment collection, automatic renewal, trials or invoicing runs in this manual workflow.
 
@@ -58,7 +90,10 @@ Customers can apply one code on the Plans page to preview the first billing peri
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/v1/auth/register` | Register customer and create workspace |
+| GET | `/api/v1/plans` | List available plans and IDs |
+| GET | `/api/v1/auth/captcha` | Fetch a single-use `captcha_id` and a PNG data URL in `image` |
+| POST | `/api/v1/auth/register` | Include `plan_id`, `captcha_id` and the six digits as a `captcha` string. Optional fields include `username` and `promo_code` |
+| POST | `/api/v1/auth/verification-notification` | Resend the verification email with the registration bearer token. Only resend and logout are available until verification |
 | POST | `/api/v1/auth/login` | Issue Sanctum token |
 | POST | `/api/v1/auth/logout` | Revoke current token |
 | GET | `/api/v1/me` | Current customer |

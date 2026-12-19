@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomerPage;
 use App\Models\PageItem;
+use App\Rules\ProfileVideo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +51,60 @@ class PageController extends Controller
         $page->update($data);
 
         return to_route('dashboard')->with('saved', 'Profile saved.');
+    }
+
+    public function uploadVideo(Request $request)
+    {
+        $page = $this->page($request);
+        abort_if($page->cafe(), 403);
+        $request->validate(['video' => ['bail', 'required', 'file', 'mimetypes:video/mp4,application/mp4', new ProfileVideo]],
+            ['video.uploaded' => 'Upload failed. Choose an MP4 file no larger than 5 MB.', 'video.mimetypes' => 'Choose an MP4 video.']);
+        $path = $request->file('video')->store('reels', 'local');
+        abort_unless($path, 500);
+        try {
+            $this->replaceVideo($page, $path);
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($path);
+            throw $error;
+        }
+
+        return to_route('profile')->with('saved', 'Profile video saved.');
+    }
+
+    public function removeVideo(Request $request)
+    {
+        $page = $this->page($request);
+        abort_if($page->cafe(), 403);
+        $this->replaceVideo($page, null);
+
+        return to_route('profile')->with('saved', 'Profile video removed.');
+    }
+
+    private function replaceVideo(CustomerPage $page, ?string $path): void
+    {
+        $old = DB::transaction(function () use ($page, $path) {
+            $locked = CustomerPage::lockForUpdate()->findOrFail($page->id);
+            $previous = $locked->profile_video;
+            $locked->profile_video = $path;
+            $locked->save();
+
+            return $previous;
+        });
+        if ($old) {
+            Storage::disk('local')->delete($old);
+        }
+    }
+
+    public function video(Request $request, CustomerPage $page)
+    {
+        $owner = $request->user()?->isActive() && $request->user()->is($page->user);
+        abort_unless(! $page->cafe() && $page->profile_video && ($owner || ($page->visible() && $page->template?->layout === 'kinetic')), 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($page->profile_video), 404);
+
+        return response()->file($disk->path($page->profile_video), [
+            'Content-Type' => 'video/mp4', 'X-Content-Type-Options' => 'nosniff',
+        ])->setPrivate()->setMaxAge(0)->setCache(['no_store' => true]);
     }
 
     public function category(Request $request)

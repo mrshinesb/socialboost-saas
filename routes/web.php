@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountAccessController;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -7,20 +8,40 @@ use App\Http\Controllers\Admin\PromoController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\TemplateController;
+use App\Http\Controllers\TemplateImportController;
+use App\Http\Middleware\RequireVerifiedCustomer;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
 Route::middleware('guest')->group(function () {
-    Route::view('/login', 'customer.auth', ['register' => false])->name('login');
-    Route::view('/register', 'customer.auth', ['register' => true])->name('register');
+    Route::view('/forgot-password', 'customer.recovery', ['mode' => 'password'])->name('password.request');
+    Route::view('/forgot-username', 'customer.recovery', ['mode' => 'username'])->name('username.request');
+    Route::post('/forgot-password', [AccountAccessController::class, 'recover'])->middleware('throttle:5,1,recover')->name('password.email');
+    Route::post('/forgot-username', [AccountAccessController::class, 'recover'])->middleware('throttle:5,1,recover')->name('username.email');
+    Route::get('/reset-password/{token}', [AccountAccessController::class, 'resetForm'])->name('password.reset');
+    Route::post('/reset-password', [AccountAccessController::class, 'reset'])->middleware('throttle:5,1,reset')->name('password.update');
+    Route::get('/login', [CustomerController::class, 'form'])->name('login');
+    Route::get('/register', [CustomerController::class, 'form'])->name('register');
+    Route::post('/register/promo', [CustomerController::class, 'previewPromo'])->middleware('throttle:10,1')->name('register.promo');
+    Route::post('/register/reset-social', [SocialAuthController::class, 'reset'])->name('social.reset');
+    Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])->whereIn('provider', ['google', 'facebook'])->name('social.redirect');
+    Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])->whereIn('provider', ['google', 'facebook'])->name('social.callback');
     Route::post('/login', [CustomerController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/register', [CustomerController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/register', [CustomerController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/email/verify', [AccountAccessController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [AccountAccessController::class, 'verify'])->middleware(['signed', 'throttle:10,1,verify'])->name('verification.verify');
+    Route::post('/email/verification-notification', [AccountAccessController::class, 'resend'])->middleware('throttle:3,10,resend')->name('verification.send');
+    Route::post('/logout', [CustomerController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {
         Route::get('/', 'catalog')->name('index');
         Route::get('/{template}/preview', 'preview')->name('preview');
@@ -36,6 +57,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/dashboard/profile', 'profile')->name('profile');
         Route::put('/dashboard/profile', 'update')->name('profile.update');
         Route::put('/dashboard/category', 'category')->name('category');
+        Route::post('/dashboard/profile/video', 'uploadVideo')->middleware('throttle:10,1')->name('profile.video');
+        Route::delete('/dashboard/profile/video', 'removeVideo')->name('profile.video.delete');
         Route::get('/dashboard/qr', 'qr')->name('qr');
         Route::get('/dashboard/qr.png', 'image')->name('qr.image');
         Route::post('/dashboard/items', 'save')->name('items.store');
@@ -44,7 +67,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
     Route::post('/workspaces/{workspace}/drafts', [CustomerController::class, 'storeDraft'])
         ->whereNumber('workspace')->name('drafts.store');
-    Route::post('/logout', [CustomerController::class, 'logout'])->name('logout');
 });
 
 Route::middleware('guest')->group(function () {
@@ -60,6 +82,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
     Route::prefix('templates')->name('templates.')->middleware('can:settings.manage')->controller(TemplateController::class)->group(function () {
         Route::get('/', 'admin')->name('index');
         Route::get('/create', 'form')->name('create');
+        Route::get('/import', fn () => view('admin.templates.import'))->name('import');
+        Route::post('/import', [TemplateImportController::class, 'store'])->name('upload');
         Route::get('/{template}/edit', 'form')->name('edit');
         Route::get('/{template}/preview', 'sample')->name('preview');
         Route::post('/', 'save')->name('store');
@@ -97,5 +121,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
         });
 });
 
+Route::get('/template-assets/{key}/{file}', [TemplateImportController::class, 'asset'])
+    ->whereUuid('key')->where('file', '[0-9]+\.[a-z0-9]+')->name('templates.asset');
+Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
 Route::get('/p/{page:public_id}', [PageController::class, 'show'])->name('page.show');
+Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');
 Route::get('/media/{item}', [PageController::class, 'photo'])->name('items.photo');

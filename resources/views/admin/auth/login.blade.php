@@ -17,11 +17,12 @@
     @if($errors->any())<div class="error">{{ $errors->first() }}</div>@endif
     <form method="POST" action="{{ route('admin.login.store') }}">
         @csrf
-        <label>Email address</label><input type="email" name="email" value="{{ old('email') }}" required autofocus>
+        <label>Email or username</label><input type="text" name="email" value="{{ old('email') }}" required autofocus>
         <label>Password</label><input type="password" name="password" required>
         <label style="font-weight:400"><input type="checkbox" name="remember" value="1" style="width:auto"> Remember me</label>
         <button type="submit">Sign in</button>
     </form>
+    <p style="margin-top:20px"><a href="{{ route('password.request') }}">Forgot password?</a> · <a href="{{ route('username.request') }}">Forgot username?</a></p>
     <div style="margin-top:20px;text-align:center"><a href="{{ route('login') }}">Customer sign in</a></div>
 </div>
 </body>

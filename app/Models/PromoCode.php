@@ -35,14 +35,14 @@ class PromoCode extends Model
         };
     }
 
-    public function availableFor(int $userId, ?int $requestId = null): bool
+    public function availableFor(?int $userId, ?int $requestId = null): bool
     {
         return $this->is_active
             && (! $this->starts_at || $this->starts_at->isPast())
             && (! $this->expires_at || $this->expires_at->isFuture())
             && ($this->max_redemptions === null || $this->redeemed_count < $this->max_redemptions)
             && (! $this->batch_id || ! $this->pendingRequests()->when($requestId, fn ($q) => $q->whereKeyNot($requestId))->when($this->getConnection()->transactionLevel(), fn ($q) => $q->lockForUpdate())->first(['id']))
-            && $this->redemptions()->where('user_id', $userId)->count() < $this->per_user_limit;
+            && ($userId === null || $this->redemptions()->where('user_id', $userId)->count() < $this->per_user_limit);
     }
 
     public function discount(SubscriptionPlan $plan): int
