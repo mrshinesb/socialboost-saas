@@ -2,7 +2,7 @@
 <form class="card" method="post" action="{{ route('preferences') }}">
     @csrf @method('PUT')
     <h2>{{ __('Language and currency') }}</h2>
-    <label>{{ __('Language') }}<select name="language">
+    <label>{{ __('Dashboard language') }}<select name="language">
         <option value="">{{ __('Use site default') }} · {{ $region::LANGUAGES[$region->defaults->language] }}</option>
         @foreach($region::LANGUAGES as $key => $label)
             <option value="{{ $key }}" @selected(old('language', auth()->user()->language) === $key)>{{ $label }}</option>

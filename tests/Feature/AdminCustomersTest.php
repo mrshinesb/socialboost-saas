@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\VerifyEmailCode;
+use App\Services\EmailVerificationCodes;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -22,6 +27,49 @@ class AdminCustomersTest extends TestCase
         $this->actingAs($staff);
 
         return $staff;
+    }
+
+    public function test_admin_can_verify_a_pending_customer_and_invalidate_the_code_once(): void
+    {
+        Notification::fake();
+        Event::fake([Verified::class]);
+        $customer = User::factory()->unverified()->create(['verification_required' => true, 'status' => 'active', 'category' => 'personal']);
+        $other = User::factory()->create();
+        $customer->sendEmailVerificationNotification();
+        $code = Notification::sent($customer, VerifyEmailCode::class)->sole()->code;
+        $this->actingAs($customer)->get('/dashboard')->assertRedirect('/email/verify');
+        $admin = $this->staff('Admin', ['users.view', 'users.manage', 'audit.view']);
+        $url = "/admin/customers/$customer->id";
+        $this->get('/admin/customers?status=pending')->assertSee($customer->email)->assertDontSee($other->email);
+        $this->get($url)->assertOk()->assertSee('Verify email manually');
+        $this->patch("$url/verify-email", ['email' => $customer->email])->assertRedirect($url);
+        $this->assertTrue($customer->refresh()->hasVerifiedEmail());
+        $this->assertFalse(app(EmailVerificationCodes::class)->consume($customer, $code));
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'customer.verify_email', 'subject_id' => $customer->id]);
+        $this->get($url)->assertSee('Manually verified '.$customer->email)->assertDontSee('Verify email manually');
+        $this->get('/admin/customers?status=pending')->assertDontSee($customer->email);
+        $this->patch("$url/verify-email", ['email' => $customer->email])->assertSessionHasErrors('email');
+        Event::assertDispatchedTimes(Verified::class, 1);
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->actingAs($customer)->get('/dashboard')->assertOk();
+    }
+
+    public function test_manual_verification_rejects_unauthorized_or_ineligible_accounts(): void
+    {
+        $customer = User::factory()->unverified()->create(['verification_required' => true, 'status' => 'active']);
+        $url = "/admin/customers/$customer->id/verify-email";
+        $data = ['email' => $customer->email];
+        $this->actingAs($customer)->patch($url, $data)->assertForbidden();
+        $this->staff('Support Manager', ['users.view']);
+        $this->get("/admin/customers/$customer->id")->assertDontSee('Verify email manually');
+        $this->patch($url, $data)->assertForbidden();
+        $admin = $this->staff('Admin', ['users.view', 'users.manage']);
+        $this->patch("/admin/customers/$admin->id/verify-email", ['email' => $admin->email])->assertNotFound();
+        $this->patch($url, ['email' => 'old@example.org'])->assertSessionHasErrors('email');
+        $customer->update(['status' => 'suspended']);
+        $this->patch($url, $data)->assertSessionHasErrors('email');
+        $this->assertFalse($customer->refresh()->hasVerifiedEmail());
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_admin_directory_and_customer_actions(): void

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomerPage extends Model
 {
-    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'published'];
+    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'public_language', 'published'];
 
     public function user()
     {

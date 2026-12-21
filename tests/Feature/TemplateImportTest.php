@@ -44,6 +44,19 @@ class TemplateImportTest extends TestCase
         return $upload;
     }
 
+    public function test_deleting_an_unused_import_removes_its_package(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/templates/import', $this->data + [
+            'archive' => $this->archive(['index.html' => '<body>Example</body>']),
+        ])->assertSessionHasNoErrors();
+        $template = PageTemplate::where('name', 'Atelier')->sole();
+        $folder = 'templates/'.$template->package_id;
+        Storage::disk('local')->assertExists($folder.'/page.html');
+        $this->delete(route('admin.templates.destroy', $template))->assertSessionHas('saved');
+        Storage::disk('local')->assertMissing($folder);
+        $this->assertModelMissing($template);
+    }
+
     public function test_admin_can_import_preview_and_publish_the_example(): void
     {
         $user = User::factory()->create(['category' => 'personal', 'status' => 'active']);

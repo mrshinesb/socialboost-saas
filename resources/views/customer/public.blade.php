@@ -4,9 +4,11 @@
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $page->display_name }} · SocialBoost</title>
+    <title>{{ isset($preview) && !$page->exists ? $preview->name : $page->display_name }} · SocialBoost</title>
     @php($design = $preview ?? $page->template ?? \App\Models\PageTemplate::where('category',$page->category)->where('is_default',true)->first())
-    @if($design?->layout === 'kinetic')
+    @if($design?->layout === 'paper')
+        <link rel="stylesheet" href="{{ asset('folio/paper.css') }}">
+    @elseif($design?->layout === 'kinetic')
         <link rel="stylesheet" href="{{ asset('kinetic/style.css') }}">
         <script src="{{ asset('kinetic/motion.js') }}" defer></script>
     @else
@@ -17,11 +19,16 @@
 <body class="design theme-{{ $design?->layout ?? 'classic' }} palette-{{ $design?->palette ?? 'iris' }}">
 @if(isset($preview))
     <div class="preview-strip">
-        <a href="{{ $back }}">{{ auth()->check() ? "← Templates" : "Create account →" }}</a>
-        <strong>Preview · {{ $design->name }} · {{ $design->price() }}</strong>
+        <a href="{{ $back }}">{{ isset($draft) ? __('Back to editor') : (auth()->check() ? __('← Templates') : __('Create account →')) }}</a>
+        @if($canEditPaper ?? false)
+            <div class="paper-tabs"><a href="{{ route('templates.paper.edit', [$preview,'visual'=>1]) }}">{{ __('Edit') }}</a><b aria-current="page">{{ __('Preview') }}</b></div>
+        @endif
+        <strong>{{ __('Preview') }} · {{ $design->name }} · {{ $design->price() }}</strong>
     </div>
 @endif
-@if($design?->package_id)
+@if($design?->layout === 'paper')
+    @include('paper.show')
+@elseif($design?->package_id)
     <iframe title="{{ $design->name }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
         style="display:block;width:100%;height:100dvh;border:0" srcdoc="{{ app(\App\Services\TemplatePackage::class)->render($design,$page) }}"></iframe>
 @elseif($design?->layout === 'kinetic')

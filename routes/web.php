@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlanController;
+use App\Http\Controllers\PortfolioDesignController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\TemplateController;
@@ -47,6 +48,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
     Route::put('/dashboard/preferences', [RegionController::class, 'preferences'])->name('preferences');
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {
+        Route::get('/{template}/paper', [PortfolioDesignController::class, 'edit'])->name('paper.edit');
+        Route::put('/{template}/paper', [PortfolioDesignController::class, 'save'])->name('paper.save');
         Route::get('/', 'catalog')->name('index');
         Route::get('/{template}/preview', 'preview')->name('preview');
         Route::post('/{template}', 'select')->middleware('throttle:20,1')->name('select');
@@ -90,6 +93,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
         Route::delete('/settings/favicon', 'reset')->name('settings.reset');
     });
     Route::prefix('templates')->name('templates.')->middleware('can:settings.manage')->controller(TemplateController::class)->group(function () {
+        Route::get('/{template}/paper', [PortfolioDesignController::class, 'edit'])->name('paper.edit');
+        Route::put('/{template}/paper', [PortfolioDesignController::class, 'save'])->name('paper.save');
         Route::get('/', 'admin')->name('index');
         Route::get('/create', 'form')->name('create');
         Route::get('/import', fn () => view('admin.templates.import'))->name('import');
@@ -98,6 +103,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
         Route::get('/{template}/preview', 'sample')->name('preview');
         Route::post('/', 'save')->name('store');
         Route::put('/{template}', 'save')->name('update');
+        Route::delete('/{template}', 'destroy')->whereNumber('template')->name('destroy');
         Route::patch('/orders/{order}', 'review')->name('review');
     });
     Route::prefix('promos')->name('promos.')->controller(PromoController::class)
@@ -127,12 +133,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'active', 'role:'.im
             Route::get('/', 'index')->name('index');
             Route::get('/{id}', 'show')->whereNumber('id')->name('show');
             Route::get('/{id}/qr.png', 'qr')->whereNumber('id')->name('qr');
+            Route::patch('/{id}/verify-email', 'verifyEmail')->whereNumber('id')->middleware('can:users.manage')->name('verify-email');
             Route::patch('/{id}', 'update')->whereNumber('id')->middleware('can:users.manage')->name('update');
         });
 });
 
 Route::get('/template-assets/{key}/{file}', [TemplateImportController::class, 'asset'])
     ->whereUuid('key')->where('file', '[0-9]+\.[a-z0-9]+')->name('templates.asset');
+Route::get('/templates/paper', [PortfolioDesignController::class, 'sample'])->name('paper.sample');
+Route::get('/paper-images/{template}/{pageId}/{slot}', [PortfolioDesignController::class, 'photo'])->whereNumber('pageId')->name('paper.photo');
 Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
 Route::get('/p/{page:public_id}', [PageController::class, 'legacy'])->name('page.legacy');
 Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');

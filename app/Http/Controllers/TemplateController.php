@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\CustomerPage;
 use App\Models\PageItem;
 use App\Models\PageTemplate;
+use App\Models\PortfolioDesign;
 use App\Models\TemplateOrder;
+use App\Services\Region;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +30,7 @@ class TemplateController extends Controller
         $user = $this->customer($request);
         $page = $user->currentPage();
         $templates = PageTemplate::forCustomer($user)->with(['orders' => fn ($q) => $q
-            ->where('user_id', $user->id)->latest('id')])->orderBy('price_minor')->get();
+            ->where('user_id', $user->id)->latest('id')])->orderBy('price_minor')->orderBy('id')->get();
 
         return view('customer.templates', compact('templates', 'page'));
     }
@@ -35,8 +40,13 @@ class TemplateController extends Controller
         $user = $this->customer($request);
         $preview = PageTemplate::forCustomer($user)->findOrFail($template);
 
-        return response()->view('customer.public', ['page' => $user->currentPage(), 'preview' => $preview,
-            'back' => route('templates.index')])->header('Cache-Control', 'private, no-store');
+        $canEditPaper = $preview->layout === 'paper' && (! $preview->price_minor || $preview->orders()
+            ->where('user_id', $user->id)->where('status', 'approved')->exists());
+        $page = $user->currentPage();
+        app(Region::class)->apply($user, $page->public_language);
+
+        return response()->view('customer.public', ['page' => $page, 'preview' => $preview,
+            'canEditPaper' => $canEditPaper, 'back' => route('templates.index')])->header('Cache-Control', 'private, no-store');
     }
 
     public function select(Request $request, int $template)
@@ -77,7 +87,7 @@ class TemplateController extends Controller
 
     public function admin()
     {
-        $templates = PageTemplate::orderBy('category')->orderBy('price_minor')->get();
+        $templates = PageTemplate::withExists(['pages', 'orders', 'customerDesigns'])->orderBy('category')->orderBy('price_minor')->orderBy('id')->get();
         $orders = TemplateOrder::with(['template', 'user'])->where('status', 'pending')->oldest('id')->paginate(15);
 
         return view('admin.templates.index', compact('templates', 'orders'));
@@ -93,7 +103,7 @@ class TemplateController extends Controller
         $category = $template?->category ?? $request->validate(['category' => ['required', 'in:personal,cafe']])['category'];
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('page_templates')->where('category', $category)->ignore($template?->id)],
-            'layout' => $template?->package_id ? ['exclude'] : ['required', Rule::in(array_keys(PageTemplate::LAYOUTS)), Rule::when($category !== 'personal', 'not_in:kinetic')],
+            'layout' => $template?->package_id ? ['exclude'] : ['required', Rule::in(array_keys(PageTemplate::LAYOUTS)), Rule::when($category !== 'personal', 'not_in:kinetic,paper')],
             'palette' => $template?->package_id ? ['exclude'] : ['required', Rule::in(array_keys(PageTemplate::PALETTES))],
             'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,999999.99'],
             'available' => ['required', 'boolean'],
@@ -112,6 +122,45 @@ class TemplateController extends Controller
         });
 
         return to_route('admin.templates.index')->with('saved', 'Template saved.');
+    }
+
+    public function destroy(Request $request, int $template)
+    {
+        [$design, $photos] = DB::transaction(function () use ($request, $template) {
+            $design = PageTemplate::lockForUpdate()->findOrFail($template);
+            $design->loadExists(['pages', 'orders', 'customerDesigns']);
+            if ($reason = $design->deletionBlocker()) {
+                throw ValidationException::withMessages(['template' => $reason]);
+            }
+
+            $photos = PortfolioDesign::settingsFor($design, null)['photos'] ?? [];
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'template.deleted',
+                'subject_type' => PageTemplate::class,
+                'subject_id' => $design->id,
+                'metadata' => $design->only('name', 'category', 'price_minor', 'layout'),
+            ]);
+            $design->delete();
+
+            return [$design, $photos];
+        });
+
+        $disk = Storage::disk('local');
+        $clean = true;
+        if ($design->package_id && Str::isUuid($design->package_id)) {
+            $clean = $disk->deleteDirectory("templates/$design->package_id");
+        }
+        foreach (array_filter($photos) as $photo) {
+            if (dirname($photo) === 'paper' && ! $disk->delete($photo)) {
+                $clean = false;
+            }
+        }
+
+        $redirect = to_route('admin.templates.index');
+
+        return $clean ? $redirect->with('saved', "Deleted $design->name.")
+            : $redirect->withErrors(['template' => 'Template deleted, but some files could not be removed.']);
     }
 
     public function review(Request $request, int $order)

@@ -34,6 +34,12 @@ class EmailVerificationCodes
         $user->notify((new VerifyEmailCode($code))->locale($language));
     }
 
+    public function invalidate(User $user): void
+    {
+        $key = $this->key($user);
+        Cache::lock($key.':lock', 10)->block(3, fn () => Cache::forget($key));
+    }
+
     public function consume(User $user, string $code): bool
     {
         $key = $this->key($user);

@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Services\EmailVerificationCodes;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
 {
@@ -15,7 +19,7 @@ class AccountController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'in:personal,cafe'],
-            'status' => ['nullable', 'in:active,suspended,live'],
+            'status' => ['nullable', 'in:active,suspended,live,pending'],
         ]);
         $query = User::customers()->with('pages');
         if ($term = $filters['q'] ?? null) {
@@ -28,7 +32,11 @@ class AccountController extends Controller
             $query->where('category', $category);
         }
         if ($status = $filters['status'] ?? null) {
-            $status === 'live' ? $query->published() : $query->where('status', $status);
+            match ($status) {
+                'live' => $query->published(),
+                'pending' => $query->where('verification_required', true)->whereNull('email_verified_at'),
+                default => $query->where('status', $status),
+            };
         }
         $customers = $query->latest('id')->paginate(15)->withQueryString();
 
@@ -41,11 +49,11 @@ class AccountController extends Controller
         $page = $customer->pages()->where('category', $customer->category)->withCount('items')->first();
         $history = $request->user()->can('audit.view')
             ? AuditLog::with('user')->where('subject_type', User::class)->where('subject_id', $id)
-                ->whereIn('action', ['customer.category', 'customer.status', 'customer.unpublish'])->latest('id')->limit(10)->get()
+                ->whereIn('action', ['customer.category', 'customer.status', 'customer.unpublish', 'customer.verify_email'])->latest('id')->limit(10)->get()
             : null;
 
         $workspace = $request->user()->can('subscriptions.view') ? $customer->billingWorkspace() : null;
-        $plans = $workspace ? \App\Models\SubscriptionPlan::available()->get() : [];
+        $plans = $workspace ? SubscriptionPlan::available()->get() : [];
 
         return view('admin.customers.show', compact('customer', 'page', 'history', 'workspace', 'plans'));
     }
@@ -55,6 +63,33 @@ class AccountController extends Controller
         $customer = User::customers()->published()->findOrFail($id);
 
         return $customer->pages()->where('category', $customer->category)->where('published', true)->firstOrFail()->qrResponse();
+    }
+
+    public function verifyEmail(Request $request, int $id, EmailVerificationCodes $codes)
+    {
+        $email = $request->validate(['email' => ['required', 'string']])['email'];
+        $customer = DB::transaction(function () use ($id, $email, $request) {
+            $customer = User::customers()->lockForUpdate()->findOrFail($id);
+            if ($email !== $customer->email || ! $customer->isActive() || ! $customer->needsVerification()) {
+                throw ValidationException::withMessages(['email' => 'Only active customers awaiting verification at this email address can be verified.']);
+            }
+
+            $customer->markEmailAsVerified();
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'customer.verify_email',
+                'subject_type' => User::class,
+                'subject_id' => $id,
+                'metadata' => ['email' => $customer->email],
+            ]);
+
+            return $customer;
+        });
+
+        $codes->invalidate($customer);
+        event(new Verified($customer));
+
+        return to_route('admin.customers.show', $customer)->with('saved', 'Email verified. The customer can now access their dashboard.');
     }
 
     public function update(Request $request, int $id)

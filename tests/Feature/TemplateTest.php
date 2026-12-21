@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\PageTemplate;
+use App\Models\PortfolioDesign;
 use App\Models\TemplateOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -31,13 +33,91 @@ class TemplateTest extends TestCase
         $this->actingAs($this->customer);
     }
 
+    public function test_only_template_managers_can_delete_unused_designs_and_their_files(): void
+    {
+        $disk = Storage::fake('local');
+        $template = PageTemplate::where('layout', 'paper')->sole();
+        $path = route('admin.templates.destroy', $template);
+        $disk->put('paper/demo.jpg', 'sample');
+        $disk->put('paper/other.jpg', 'unrelated');
+        PortfolioDesign::create(['page_template_id' => $template->id, 'settings' => ['photos' => ['about' => 'paper/demo.jpg', 'contact' => null]]]);
+        $this->delete($path)->assertForbidden();
+        $support = User::factory()->create(['status' => 'active']);
+        $support->assignRole(Role::create(['name' => 'Support Manager']));
+        $this->actingAs($support)->delete($path)->assertForbidden();
+        $this->actingAs($this->admin)->get('/admin/templates')->assertSee('Delete template')->assertSee('Confirm deletion')->assertSee('action="'.$path.'"', false);
+        $this->delete($path)->assertRedirect('/admin/templates')->assertSessionHas('saved');
+        $this->assertModelMissing($template);
+        $this->assertDatabaseCount('portfolio_designs', 0);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $this->admin->id, 'subject_id' => $template->id, 'action' => 'template.deleted']);
+        $disk->assertMissing('paper/demo.jpg');
+        $disk->assertExists('paper/other.jpg');
+        $this->delete($path)->assertNotFound();
+        $this->actingAs($this->customer)->get('/dashboard/templates')->assertDontSee('Paper Portfolio');
+    }
+
+    public function test_deletion_rechecks_defaults_assignments_orders_and_saved_designs(): void
+    {
+        $this->actingAs($this->admin);
+        $default = PageTemplate::where('name', 'Studio')->sole();
+        $ordered = PageTemplate::where('name', 'Bistro')->sole();
+        $paper = PageTemplate::where('layout', 'paper')->sole();
+        $page = $this->customer->currentPage();
+        $page->template()->associate($this->folio)->save();
+        $ordered->orders()->create(['user_id' => $this->customer->id, 'price_minor' => 900, 'status' => 'pending']);
+        PortfolioDesign::create(['page_template_id' => $paper->id, 'customer_page_id' => $page->id, 'settings' => []]);
+        foreach ([$default, $ordered, $paper, $this->folio] as $protected) {
+            $url = route('admin.templates.destroy', $protected);
+            $this->get('/admin/templates')->assertDontSee('action="'.$url.'"', false);
+            $this->from('/admin/templates')->delete($url)->assertSessionHasErrors('template');
+            $this->assertModelExists($protected);
+        }
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_both_categories_can_preview_and_apply_every_available_design(): void
+    {
+        $templates = PageTemplate::where('available', true)->get();
+        foreach (['personal', 'cafe'] as $category) {
+            $user = User::factory()->create(['category' => $category, 'status' => 'active', 'username' => 'sample_'.$category]);
+            $page = $user->currentPage();
+            $page->update(['published' => true]);
+            $page->items()->create(['title' => 'My original item', 'price' => $category === 'cafe' ? 4.50 : null, 'currency' => 'GBP']);
+            $catalog = $this->actingAs($user)->get('/dashboard/templates')->assertOk()->assertSee('All templates');
+            $this->assertSame(1, substr_count($catalog->getContent(), 'class="current-design"'));
+            foreach ($templates as $template) {
+                $catalog->assertSee($template->name);
+                $base = "/dashboard/templates/$template->id";
+                $preview = $this->get("$base/preview")->assertOk()->assertSee('My original item');
+                if ($category === 'cafe') {
+                    $preview->assertSee('£4.50');
+                }
+                $data = ['action' => 'apply', 'price_minor' => $template->price_minor];
+                if ($template->price_minor) {
+                    $this->post($base, $data)->assertForbidden();
+                    $template->orders()->create(['user_id' => $user->id, 'status' => 'approved', 'price_minor' => $template->price_minor]);
+                }
+                $this->post($base, $data)->assertRedirect('/dashboard/templates');
+                $this->assertSame($template->id, $page->refresh()->page_template_id);
+                $live = $this->get($page->publicUrl())->assertOk()->assertSee('My original item');
+                if ($category === 'cafe') {
+                    $live->assertSee('£4.50');
+                }
+                if ($template->layout === 'paper') {
+                    $this->get("$base/paper")->assertOk()->assertSee($category === 'cafe' ? 'Customize menu' : 'Customize portfolio');
+                }
+            }
+            $this->assertSame($category, $user->refresh()->category);
+        }
+    }
+
     public function test_private_preview_and_paid_unlock_preserve_content_and_qr(): void
     {
         $page = $this->customer->currentPage();
         $page->items()->create(['title' => 'First project']);
         $url = $page->publicUrl();
         $path = "/dashboard/templates/{$this->folio->id}";
-        $this->get('/dashboard/templates')->assertOk()->assertSee('€9.00')->assertDontSee('Bistro');
+        $this->get('/dashboard/templates')->assertOk()->assertSee('€9.00')->assertSee('Bistro');
         $this->get("$path/preview")->assertOk()->assertSee('First project')->assertSee('theme-editorial');
         $this->get($url)->assertNotFound();
         $page->update(['published' => true]);
@@ -66,7 +146,7 @@ class TemplateTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
-    public function test_admin_template_controls_and_category_boundaries(): void
+    public function test_admin_template_controls_and_cross_category_access(): void
     {
         $this->get('/admin/templates')->assertForbidden();
         $this->actingAs($this->admin)->get('/admin/templates/create')->assertOk();
@@ -76,12 +156,13 @@ class TemplateTest extends TestCase
         $this->assertEquals(1295, $design->price_minor);
         $this->get("/admin/templates/$design->id/preview")->assertOk()->assertSee('Flat white');
         $this->get("/admin/templates/$design->id/edit")->assertOk();
-        $this->actingAs($this->customer)->get("/dashboard/templates/$design->id/preview")->assertNotFound();
-        $this->post("/dashboard/templates/$design->id", ['action' => 'request', 'price_minor' => 1295])->assertNotFound();
-        $this->customer->switchCategory('cafe');
-        $this->get('/dashboard/templates')->assertSee('Marine')->assertDontSee('Folio');
+        $this->actingAs($this->customer)->get("/dashboard/templates/$design->id/preview")->assertOk();
         $this->post("/dashboard/templates/$design->id", ['action' => 'request', 'price_minor' => 1295])->assertRedirect();
-        $order = TemplateOrder::sole();
+        $this->delete('/dashboard/templates/orders/'.TemplateOrder::sole()->id)->assertRedirect();
+        $this->customer->switchCategory('cafe');
+        $this->get('/dashboard/templates')->assertSee('Marine')->assertSee('Folio');
+        $this->post("/dashboard/templates/$design->id", ['action' => 'request', 'price_minor' => 1295])->assertRedirect();
+        $order = TemplateOrder::where('status', 'pending')->sole();
         $this->delete("/dashboard/templates/orders/$order->id")->assertRedirect();
         $this->actingAs($this->admin)->put("/admin/templates/$design->id", ['available' => 0] + $data)->assertRedirect('/admin/templates');
         $this->actingAs($this->customer)->get('/dashboard/templates')->assertDontSee('Marine');

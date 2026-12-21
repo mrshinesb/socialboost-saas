@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PageTemplate extends Model
 {
-    public const LAYOUTS = ['classic' => 'Classic grid', 'editorial' => 'Editorial list', 'night' => 'Dark split', 'kinetic' => 'Kinetic · Motion portfolio'];
+    public const LAYOUTS = ['classic' => 'Classic grid', 'editorial' => 'Editorial list', 'night' => 'Dark split', 'kinetic' => 'Kinetic · Motion portfolio', 'paper' => 'Paper · Presentation portfolio'];
 
     public const PALETTES = ['iris' => 'Iris', 'pine' => 'Pine', 'clay' => 'Terracotta', 'sea' => 'Ocean', 'ember' => 'Ember'];
 
@@ -28,9 +28,30 @@ class PageTemplate extends Model
         return $this->hasMany(TemplateOrder::class);
     }
 
+    public function pages()
+    {
+        return $this->hasMany(CustomerPage::class);
+    }
+
+    public function customerDesigns()
+    {
+        return $this->hasMany(PortfolioDesign::class)->whereNotNull('customer_page_id');
+    }
+
+    public function deletionBlocker(): ?string
+    {
+        return match (true) {
+            (bool) $this->is_default => 'Default templates cannot be deleted.',
+            $this->pages_exists => 'This template is assigned to a customer page.',
+            $this->orders_exists => 'This template has order history.',
+            $this->customer_designs_exists => 'Customers have saved customizations for this template.',
+            default => null,
+        };
+    }
+
     public function scopeForCustomer($query, User $user)
     {
-        return $query->where('category', $user->category)->where(fn ($q) => $q
+        return $query->where(fn ($q) => $q
             ->where('available', true)->orWhereHas('orders', fn ($orders) => $orders
             ->where('user_id', $user->id)->where('status', 'approved')));
     }

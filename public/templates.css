@@ -58,3 +58,7 @@
 .theme-kinetic .mini-items div{color:transparent;background:center/cover url(kinetic/study-1.jpg)}
 .theme-kinetic .mini-items div:nth-child(2){background-image:url(kinetic/study-2.jpg)}
 .theme-kinetic .mini-items div:nth-child(3){background-image:url(kinetic/study-3.jpg)}
+.swatch.theme-paper{background:#edecea;color:#141312;align-items:center;justify-content:center;text-align:center;gap:14px}
+.theme-paper.swatch span{font:36px/.96 Arial,sans-serif;letter-spacing:-.09em}
+.theme-paper.swatch em{display:block;font:italic bold 46px/.9 "Times New Roman",serif;letter-spacing:-.09em;transform:scaleX(.78)}
+.theme-paper.swatch small:before{content:"";display:block;width:20px;height:2px;background:#bc722c;margin:0 auto 10px}

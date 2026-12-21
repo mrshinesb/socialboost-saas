@@ -24,6 +24,34 @@ class RegionTest extends TestCase
         return $admin;
     }
 
+    public function test_public_language_is_independent_of_dashboard_and_applies_to_previews(): void
+    {
+        $owner = User::factory()->create(['category' => 'personal', 'status' => 'active', 'username' => 'studio']);
+        $this->actingAs($owner)->get('/dashboard/profile')->assertOk()->assertSee('Public profile language')->assertSee('Same as dashboard');
+        $profile = ['display_name' => 'Studio', 'bio' => 'My original text', 'published' => 1];
+        $this->put('/dashboard/profile', $profile + ['public_language' => 'es'])->assertSessionHasNoErrors();
+        $this->get('/studio')->assertOk()->assertSee('lang="es"', false)->assertSee('Proyectos')->assertSee('My original text');
+        $folio = PageTemplate::where('name', 'Folio')->sole();
+        $this->get(route('templates.preview', $folio))->assertOk()->assertSee('Proyectos')->assertSee('Vista previa');
+        $this->get('/dashboard')->assertSee('lang="en"', false)->assertSee('Projects');
+        $this->put('/dashboard/profile', $profile + ['public_language' => 'xx'])->assertSessionHasErrors('public_language');
+        $this->put('/dashboard/preferences', ['language' => 'fr', 'currency' => null]);
+        $this->get('/studio')->assertSee('Proyectos');
+        $this->put('/dashboard/profile', $profile + ['public_language' => ''])->assertSessionHasNoErrors();
+        $this->post('/logout');
+        $this->get('/studio')->assertOk()->assertSee('lang="fr"', false)->assertSee('Projets');
+    }
+
+    public function test_public_shop_language_formats_prices_without_changing_currency(): void
+    {
+        $owner = User::factory()->create(['category' => 'cafe', 'status' => 'active', 'username' => 'beans']);
+        $owner->currentPage()->items()->create(['title' => 'Latte', 'price' => '3.50', 'currency' => 'GBP']);
+        $this->actingAs($owner)->put('/dashboard/profile', ['display_name' => 'Beans', 'public_language' => 'de', 'published' => 1]);
+        $this->get('/dashboard')->assertSee('£3.50');
+        $this->post('/logout');
+        $this->get('/beans')->assertOk()->assertSee('Speisekarte')->assertSee('3,50 £');
+    }
+
     public function test_shop_preferences_and_existing_item_currencies_follow_the_owner(): void
     {
         $admin = $this->admin();

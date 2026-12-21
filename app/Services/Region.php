@@ -25,9 +25,9 @@ class Region
         $this->defaults = DB::table('regional_settings')->find(1);
     }
 
-    public function apply(?User $user): void
+    public function apply(?User $user, ?string $publicLanguage = null): void
     {
-        app()->setLocale($user?->language ?? $this->defaults->language);
+        app()->setLocale($publicLanguage ?? $user?->language ?? $this->defaults->language);
         $this->currency = $user?->shop_currency ?? $this->defaults->currency;
     }
 

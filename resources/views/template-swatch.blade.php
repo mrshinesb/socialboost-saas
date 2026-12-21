@@ -1,5 +1,8 @@
 <a class="swatch theme-{{ $template->layout }} palette-{{ $template->palette }}" href="{{ $previewUrl }}" aria-label="Preview {{ $template->name }}">
-    @if($template->package_id)
+    @if($template->layout === 'paper')
+        <span><em>Personal</em>Portfolio</span>
+        <small>Olivia Wilson</small>
+    @elseif($template->package_id)
         <div class="mini-hero"><b>{{ $template->name }}</b></div>
         <span>Preview imported page ↗</span>
     @else

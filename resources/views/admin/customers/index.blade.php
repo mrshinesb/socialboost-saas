@@ -13,7 +13,7 @@
             </select>
             <select name="status" aria-label="Status">
                 <option value="">All statuses</option>
-                @foreach(['active' => 'Active', 'suspended' => 'Suspended', 'live' => 'Live pages'] as $key => $label)
+                @foreach(['active' => 'Active', 'suspended' => 'Suspended', 'live' => 'Live pages', 'pending' => 'Awaiting email verification'] as $key => $label)
                     <option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>
                 @endforeach
             </select>

@@ -6,7 +6,7 @@
         <tr>
             <td><a href="{{ route('admin.customers.show', $customer) }}">{{ $customer->name }}</a><br><span class="muted">{{ $customer->email }}</span></td>
             <td><span class="badge">{{ $customer->category === 'cafe' ? 'Café' : 'Personal' }}</span></td>
-            <td>{{ ucfirst($customer->status) }}</td>
+            <td>{{ ucfirst($customer->status) }}<br>@include('admin.customers.verification')</td>
             <td>
                 @if($customer->isActive() && $page?->published)
                     <a href="{{ $page->publicUrl() }}" target="_blank" rel="noopener">{{ $page->display_name }} ↗</a>

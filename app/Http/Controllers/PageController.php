@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerPage;
 use App\Models\PageItem;
 use App\Models\User;
-use App\Rules\ProfileVideo;
+use App\Services\ProfileVideo;
 use App\Services\Region;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +48,7 @@ class PageController extends Controller
             'bio' => ['nullable', 'string', 'max:700'],
             'location' => ['nullable', 'string', 'max:150'],
             'website' => ['nullable', 'url:http,https', 'max:500'],
+            'public_language' => ['nullable', Rule::in(array_keys(Region::LANGUAGES))],
             'published' => ['boolean'],
         ]);
         $data['published'] = $request->boolean('published');
@@ -56,14 +57,12 @@ class PageController extends Controller
         return to_route('dashboard')->with('saved', 'Profile saved.');
     }
 
-    public function uploadVideo(Request $request)
+    public function uploadVideo(Request $request, ProfileVideo $video)
     {
         $page = $this->page($request);
-        abort_if($page->cafe(), 403);
-        $request->validate(['video' => ['bail', 'required', 'file', 'mimetypes:video/mp4,application/mp4', new ProfileVideo]],
-            ['video.uploaded' => 'Upload failed. Choose an MP4 file no larger than 5 MB.', 'video.mimetypes' => 'Choose an MP4 video.']);
-        $path = $request->file('video')->store('reels', 'local');
-        abort_unless($path, 500);
+        $request->validate(['video' => ['bail', 'required', 'file']],
+            ['video.uploaded' => __('Choose a playable video or GIF up to 5 seconds and 5 MB.')]);
+        $path = $video->store($request->file('video'));
         try {
             $this->replaceVideo($page, $path);
         } catch (\Throwable $error) {
@@ -77,7 +76,6 @@ class PageController extends Controller
     public function removeVideo(Request $request)
     {
         $page = $this->page($request);
-        abort_if($page->cafe(), 403);
         $this->replaceVideo($page, null);
 
         return to_route('profile')->with('saved', 'Profile video removed.');
@@ -101,7 +99,7 @@ class PageController extends Controller
     public function video(Request $request, CustomerPage $page)
     {
         $owner = $request->user()?->isActive() && $request->user()->is($page->user);
-        abort_unless(! $page->cafe() && $page->profile_video && ($owner || ($page->visible() && $page->template?->layout === 'kinetic')), 404);
+        abort_unless($page->profile_video && ($owner || ($page->visible() && $page->template?->layout === 'kinetic')), 404);
         $disk = Storage::disk('local');
         abort_unless($disk->exists($page->profile_video), 404);
 
@@ -219,7 +217,7 @@ class PageController extends Controller
             return redirect()->to($page->publicUrl());
         }
 
-        app(Region::class)->apply($page->user);
+        app(Region::class)->apply($page->user, $page->public_language);
 
         return view('customer.public', compact('page'));
     }

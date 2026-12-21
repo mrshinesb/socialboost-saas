@@ -14,7 +14,18 @@
                     <h2>{{ $cafe ? 'Café' : 'Personal' }} account</h2>
                     <span class="badge {{ $customer->isActive() ? 'good' : 'warn' }}">{{ ucfirst($customer->status) }}</span>
                 </div>
-                <p>{{ $customer->email }}</p>
+                <p>{{ $customer->email }} @include('admin.customers.verification')</p>
+                @can('users.manage')
+                    @if($customer->needsVerification() && $customer->isActive())
+                        <form method="post" action="{{ route('admin.customers.verify-email', $customer) }}"
+                              onsubmit="return confirm('Mark ' + this.elements.email.value + ' as verified without an OTP?')">
+                            @csrf @method('PATCH')
+                            <input type="hidden" name="email" value="{{ $customer->email }}">
+                            <p class="muted">Confirm the customer owns this email address before granting dashboard access without an OTP.</p>
+                            <button class="btn">Verify email manually</button>
+                        </form>
+                    @endif
+                @endcan
                 <div class="muted">Joined {{ $customer->created_at?->format('M j, Y') }}</div>
             </section>
             @if($workspace)
@@ -94,6 +105,7 @@
             @forelse($history as $event)
                 <p>{{ $event->user?->name ?? 'Former admin' }} ·
                     {{ match($event->action) {
+                        'customer.verify_email' => 'Manually verified '.$event->metadata['email'],
                         'customer.category' => 'Changed category to '.($event->metadata['after']['category'] === 'cafe' ? 'Café' : 'Personal'),
                         'customer.status' => $event->metadata['after']['status'] === 'active' ? 'Reactivated account' : 'Suspended account',
                         default => 'Unpublished page'

@@ -38,13 +38,15 @@ Choose Personal or Café and select a plan at [registration](http://127.0.0.1:80
 
 ### Language and shop currency
 
-[Admin settings](http://127.0.0.1:8000/admin/settings) set defaults for the customer interface and new shop items. Each customer can override or restore these defaults in [Profile](http://127.0.0.1:8000/dashboard/profile). Public pages follow their owner’s language. The customer interface supports English, Spanish, French, German and Italian. Admin tools remain in English. Customer content and imported template text are preserved.
+[Admin settings](http://127.0.0.1:8000/admin/settings) set defaults for the customer interface and new shop items. Each customer can override or restore these defaults in [Profile](http://127.0.0.1:8000/dashboard/profile). Under Public profile language, customers can choose a separate language for each portfolio or shop, or keep Same as dashboard. Template previews use the public language too. The customer interface supports English, Spanish, French, German and Italian. Admin tools remain in English. Customer content and imported template text are preserved.
 
 Shop owners enter a price and currency per item. Supported currencies are EUR, GBP, USD, CHF, PLN, CZK, DKK, NOK, SEK and RON. Existing prices remain in EUR after migration. No exchange rates are applied. Subscriptions, promo quotes and templates use EUR. Run `php artisan migrate` after deployment.
 
 ### Account recovery and email verification
 
 Sign in with an email address or username. New customers can choose a username or receive an automatically generated one. Existing accounts keep their access and receive a username of the form `member<ID>`. Customers can see it in Profile Settings. Use [Forgot username](http://127.0.0.1:8000/forgot-username) or [Forgot password](http://127.0.0.1:8000/forgot-password) with the registered email address.
+
+Admins with customer management permission can open [Customers awaiting verification](http://127.0.0.1:8000/admin/customers?status=pending), choose Details and select Verify email manually after confirming email ownership. This invalidates the OTP and records the administrator, email and time in the customer history. Suspended accounts must be reactivated separately.
 
 New email and social registrations must complete the local six-digit image CAPTCHA, then enter the six-digit code emailed to them while signed in to the same account. CAPTCHA challenges and email codes expire after 10 minutes. Five incorrect guesses invalidate the code. Resending replaces the previous code. Password reset links expire after 60 minutes.
 
@@ -63,9 +65,9 @@ For deployment use the HTTPS origin and matching redirect URIs. Run `php artisan
 
 ## Page templates
 
-[Templates](http://127.0.0.1:8000/dashboard/templates) shows designs for the current category. Preview uses the customer's content without publishing it. Applying a design updates the public page without changing its address or QR. Personal starts with Studio and Café with Garden.
+[Templates](http://127.0.0.1:8000/dashboard/templates) shows every available design to both Personal and Café customers. They can preview, request and apply any design without changing account category. Admin-hidden designs remain accessible to approved owners. Preview uses the customer's content without publishing it. Applying a design updates the public page without changing its address or QR. Personal starts with Studio and Café with Garden.
 
-[Template management](http://127.0.0.1:8000/admin/templates) requires the settings management permission. Admins can create combinations of the built-in layouts and palettes, edit EUR prices, hide templates and review requests. The price is a one-time amount independent of subscription plans. Confirm payment separately before approving a request. Approval unlocks the design for the account and the customer chooses when to apply it.
+[Template management](http://127.0.0.1:8000/admin/templates) requires the settings management permission. Admins can create combinations of the built-in layouts and palettes, edit EUR prices, hide templates and review requests. Choose Delete template and confirm to permanently remove an unused template and its uploaded files. Defaults, assigned designs, saved customer customizations and templates with order history are protected. Hide a non-default design to stop offering it to new customers. The price is a one-time amount independent of subscription plans. Confirm payment separately before approving a request. Approval unlocks the design for the account and the customer chooses when to apply it.
 
 ### Import a project ZIP
 
@@ -77,9 +79,11 @@ Place `{{name}}`, `{{headline}}`, `{{location}}` and `{{bio}}` in text and `{{we
 
 ### Kinetic motion portfolio
 
-[Preview Kinetic](http://127.0.0.1:8000/templates/kinetic) with sample content. Kinetic is a €30 one-time Personal template. Apply it from Templates after approval. In Profile Settings upload a H.264 MP4 up to 5 seconds and 5,000,000 bytes. Uploads use private local storage. Public playback requires a published page with Kinetic applied. Removing a video restores the bundled animation. Reduced-motion preferences disable autoplay.
+[Preview Paper Portfolio](http://127.0.0.1:8000/templates/paper) is a €12 one-time template. The migration adds the design and editor storage. Admins can set the price and availability under Templates, then customize the sample and design defaults. Customers request access, receive approval after separate payment confirmation, then customize and apply the template. The sample identity and photos are limited to the demo. Personal pages use profile fields and one case study per project. After unlocking Paper Portfolio, choose Edit from the catalog or customer preview to change text and photos on the rendered page. Settings opens detailed controls for section order, visibility, colors, typography and case studies. Preview shows the draft. Save changes updates the published page when Paper Portfolio is active. The separate Customize portfolio form remains available. Enter one item per line and separate headings from descriptions with a vertical bar.
 
-Run `npm ci` to install FFprobe or set `FFPROBE_PATH` to a system FFprobe binary. PHP needs process execution enabled. For local development, `npm run serve` raises the PHP upload ceiling on port 8000. Set PHP upload and request limits to at least 6 MB and 8 MB respectively on deployment.
+[Preview Kinetic](http://127.0.0.1:8000/templates/kinetic) with sample content. Kinetic is a €30 one-time template. Apply it from Templates after approval. In Profile Settings upload a video or animated GIF up to 5 seconds and 5,000,000 bytes. Supported extensions are MP4, MOV, M4V, 3GP, 3G2, GIF, WebM, MKV, AVI, WMV, FLV, OGV, MPG, MPEG, TS, MTS and M2TS. Input dimensions must be at most 4096 pixels per side. FFmpeg converts decodable clips to H.264 MP4 for browser playback. Uploads use private local storage. Public playback requires a published page with Kinetic applied. Removing a video restores the bundled animation. Reduced-motion preferences disable autoplay.
+
+Run `npm ci` to install the local FFmpeg and FFprobe binaries. For deployment, use maintained system binaries with libx264 and AAC support and set `FFMPEG_PATH` and `FFPROBE_PATH` in `.env`. PHP needs process execution enabled. For local development, `npm run serve` raises the PHP upload ceiling on port 8000. Set PHP upload and request limits to at least 6 MB and 8 MB respectively on deployment.
 
 ## Subscription plans
 
