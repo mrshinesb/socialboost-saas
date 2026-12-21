@@ -15,9 +15,22 @@ class PaperTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_catalog_starts_with_two_free_category_defaults(): void
+    {
+        $this->assertSame(2, PageTemplate::count());
+        foreach (['personal' => 'Paper Portfolio', 'cafe' => 'Café Sol'] as $category => $name) {
+            $owner = User::factory()->create(['category' => $category, 'status' => 'active']);
+            $template = $owner->currentPage()->template;
+            $this->assertSame($name, $template->name);
+            $this->assertTrue((bool) $template->is_default);
+            $this->assertSame(0, $template->price_minor);
+            $this->actingAs($owner)->get('/dashboard/templates')->assertOk()->assertSee($name)->assertDontSee('Kinetic');
+        }
+    }
+
     public function test_visual_editor_preserves_access_and_only_publishes_on_save(): void
     {
-        $template = PageTemplate::where('layout', 'paper')->sole();
+        $template = PageTemplate::create(['name' => 'Premium Paper', 'category' => 'personal', 'layout' => 'paper', 'palette' => 'clay', 'price_minor' => 1200]);
         $owner = User::factory()->create(['category' => 'personal', 'username' => 'creative', 'status' => 'active']);
         $edit = route('templates.paper.edit', [$template, 'visual' => 1]);
         $preview = route('templates.preview', $template);
@@ -45,9 +58,7 @@ class PaperTest extends TestCase
         $disk = Storage::fake('local');
         $template = PageTemplate::where('layout', 'paper')->sole();
         $owner = User::factory()->create(['category' => 'personal', 'username' => 'studio', 'status' => 'active']);
-        $template->orders()->create(['user_id' => $owner->id, 'price_minor' => 1200, 'status' => 'approved']);
         $page = $owner->currentPage();
-        $page->template()->associate($template);
         $page->update(['published' => true]);
         $one = $page->items()->create(['title' => 'First item']);
         $two = $page->items()->create(['title' => 'Second item']);
@@ -86,12 +97,12 @@ class PaperTest extends TestCase
         }
     }
 
-    public function test_paper_sample_order_customization_and_public_visibility(): void
+    public function test_paper_sample_free_customization_and_public_visibility(): void
     {
         Storage::fake('local');
         $template = PageTemplate::where('layout', 'paper')->sole();
-        $this->assertSame(1200, $template->price_minor);
-        $this->get('/templates/paper')->assertOk()->assertSee('Olivia Wilson')->assertSee('slide-11')->assertSee('Wellness Email Funnel')->assertSee('€12.00');
+        $this->assertSame(0, $template->price_minor);
+        $this->get('/templates/paper')->assertOk()->assertSee('Olivia Wilson')->assertSee('slide-11')->assertSee('Wellness Email Funnel')->assertSee('Free');
         $admin = User::factory()->create(['status' => 'active']);
         $admin->assignRole(Role::create(['name' => 'Admin']));
         $admin->givePermissionTo(Permission::create(['name' => 'settings.manage']));
@@ -104,14 +115,10 @@ class PaperTest extends TestCase
         $page = $user->currentPage();
         $project = $page->items()->create(['title' => 'Book design']);
         $base = "/dashboard/templates/$template->id";
-        $this->actingAs($user)->get('/dashboard/templates')->assertOk()->assertSee('Paper Portfolio')->assertSee('€12.00');
+        $this->actingAs($user)->get('/dashboard/templates')->assertOk()->assertSee('Paper Portfolio')->assertSee('Free');
         $this->get("$base/preview")->assertOk()->assertDontSee('Demo only')->assertSee('Taylor')->assertSee('Book design');
-        $this->get("$base/paper")->assertForbidden();
-        $this->put("$base/paper")->assertForbidden();
-        $this->post($base, ['price_minor' => 1200, 'action' => 'apply'])->assertForbidden();
-        $this->post($base, ['price_minor' => 1200, 'action' => 'request'])->assertRedirect();
-        $order = $template->orders()->sole();
-        $this->actingAs($admin)->patch("/admin/templates/orders/$order->id", ['decision' => 'approved'])->assertRedirect();
+        $this->assertSame($template->id, $page->page_template_id);
+        $this->assertDatabaseCount('template_orders', 0);
         $this->actingAs($user)->get("$base/paper")->assertOk()->assertSee('Book design');
         $this->put("$base/paper", ['content' => ['website' => 'javascript:bad']])->assertSessionHasErrors('content.website');
         $this->put("$base/paper", [
@@ -122,7 +129,6 @@ class PaperTest extends TestCase
         $image = route('paper.photo', [$template, $page->id, 'about']);
         $this->get("$base/preview")->assertOk()->assertSee('Creative')->assertSeeInOrder(['Lettering', 'Art director'])->assertSee('Paper Press')->assertSee('image-contain')->assertSee($image);
         $this->get($image)->assertOk();
-        $this->post($base, ['price_minor' => 1200, 'action' => 'apply'])->assertRedirect();
         $this->post('/logout');
         $this->get($image)->assertNotFound();
         $page->update(['published' => true]);

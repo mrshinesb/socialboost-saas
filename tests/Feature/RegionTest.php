@@ -30,16 +30,16 @@ class RegionTest extends TestCase
         $this->actingAs($owner)->get('/dashboard/profile')->assertOk()->assertSee('Public profile language')->assertSee('Same as dashboard');
         $profile = ['display_name' => 'Studio', 'bio' => 'My original text', 'published' => 1];
         $this->put('/dashboard/profile', $profile + ['public_language' => 'es'])->assertSessionHasNoErrors();
-        $this->get('/studio')->assertOk()->assertSee('lang="es"', false)->assertSee('Proyectos')->assertSee('My original text');
-        $folio = PageTemplate::where('name', 'Folio')->sole();
-        $this->get(route('templates.preview', $folio))->assertOk()->assertSee('Proyectos')->assertSee('Vista previa');
+        $this->get('/studio')->assertOk()->assertSee('lang="es"', false)->assertSee('Quién soy')->assertSee('My original text');
+        $folio = PageTemplate::where('name', 'Paper Portfolio')->sole();
+        $this->get(route('templates.preview', $folio))->assertOk()->assertSee('Quién soy')->assertSee('Vista previa');
         $this->get('/dashboard')->assertSee('lang="en"', false)->assertSee('Projects');
         $this->put('/dashboard/profile', $profile + ['public_language' => 'xx'])->assertSessionHasErrors('public_language');
         $this->put('/dashboard/preferences', ['language' => 'fr', 'currency' => null]);
-        $this->get('/studio')->assertSee('Proyectos');
+        $this->get('/studio')->assertSee('Quién soy');
         $this->put('/dashboard/profile', $profile + ['public_language' => ''])->assertSessionHasNoErrors();
         $this->post('/logout');
-        $this->get('/studio')->assertOk()->assertSee('lang="fr"', false)->assertSee('Projets');
+        $this->get('/studio')->assertOk()->assertSee('lang="fr"', false)->assertSee('Qui je suis');
     }
 
     public function test_public_shop_language_formats_prices_without_changing_currency(): void

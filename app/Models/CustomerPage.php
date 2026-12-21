@@ -10,6 +10,14 @@ class CustomerPage extends Model
 {
     protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'public_language', 'published'];
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $page) {
+            $page->page_template_id ??= PageTemplate::where('category', $page->category)
+                ->where('is_default', true)->value('id');
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

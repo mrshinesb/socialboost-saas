@@ -4,9 +4,12 @@ namespace App\Models;
 
 use App\Services\Region;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PageTemplate extends Model
 {
+    use SoftDeletes;
+
     public const LAYOUTS = ['classic' => 'Classic grid', 'editorial' => 'Editorial list', 'night' => 'Dark split', 'kinetic' => 'Kinetic · Motion portfolio', 'paper' => 'Paper · Presentation portfolio'];
 
     public const PALETTES = ['iris' => 'Iris', 'pine' => 'Pine', 'clay' => 'Terracotta', 'sea' => 'Ocean', 'ember' => 'Ember'];

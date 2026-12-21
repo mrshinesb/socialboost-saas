@@ -10,7 +10,7 @@ class TemplateOrder extends Model
 
     public function template()
     {
-        return $this->belongsTo(PageTemplate::class, 'page_template_id');
+        return $this->belongsTo(PageTemplate::class, 'page_template_id')->withTrashed();
     }
 
     public function user()

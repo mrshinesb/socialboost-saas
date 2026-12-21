@@ -26,7 +26,7 @@ class KineticTest extends TestCase
         Storage::fake('local');
         $user = User::factory()->create(['category' => 'personal', 'status' => 'active']);
         $page = $user->currentPage();
-        $design = PageTemplate::where('layout', 'kinetic')->sole();
+        $design = PageTemplate::create(['name' => 'Kinetic', 'layout' => 'kinetic', 'category' => 'personal', 'palette' => 'ember', 'price_minor' => 3000]);
         $this->assertSame(3000, $design->price_minor);
         $this->get('/templates/kinetic')->assertOk()->assertSee('€30.00')->assertSee('Luna Studio')->assertSee('kinetic/reel.mp4');
         $this->actingAs($user)->get('/dashboard/templates')->assertSee('€30.00');
@@ -102,6 +102,7 @@ class KineticTest extends TestCase
         $this->post('/dashboard/profile/video', ['video' => $long])->assertSessionHasErrors(['video' => 'Choose a playable video or GIF up to 5 seconds and 5 MB.']);
         $this->assertEmpty(Storage::disk('local')->allFiles());
         $user->switchCategory('cafe');
+        PageTemplate::create(['name' => 'Kinetic', 'layout' => 'kinetic', 'category' => 'personal', 'palette' => 'ember', 'price_minor' => 3000]);
         $this->get('/dashboard/templates')->assertSee('Kinetic');
         $this->get('/dashboard/profile')->assertSee('Upload video');
         $this->post('/dashboard/profile/video', ['video' => $this->clip()])->assertRedirect('/dashboard/profile')->assertSessionHasNoErrors();

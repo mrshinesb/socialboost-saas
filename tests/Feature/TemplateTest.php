@@ -29,14 +29,14 @@ class TemplateTest extends TestCase
         $this->admin = User::factory()->create(['category' => 'personal', 'status' => 'active']);
         $this->admin->assignRole(Role::create(['name' => 'Admin']));
         $this->admin->givePermissionTo(Permission::create(['name' => 'settings.manage']));
-        $this->folio = PageTemplate::where('name', 'Folio')->sole();
+        $this->folio = PageTemplate::create(['name' => 'Folio', 'layout' => 'editorial', 'category' => 'personal', 'palette' => 'clay', 'price_minor' => 900]);
         $this->actingAs($this->customer);
     }
 
     public function test_only_template_managers_can_delete_unused_designs_and_their_files(): void
     {
         $disk = Storage::fake('local');
-        $template = PageTemplate::where('layout', 'paper')->sole();
+        $template = PageTemplate::create(['name' => 'Extra Paper', 'layout' => 'paper', 'category' => 'personal', 'palette' => 'clay']);
         $path = route('admin.templates.destroy', $template);
         $disk->put('paper/demo.jpg', 'sample');
         $disk->put('paper/other.jpg', 'unrelated');
@@ -53,15 +53,15 @@ class TemplateTest extends TestCase
         $disk->assertMissing('paper/demo.jpg');
         $disk->assertExists('paper/other.jpg');
         $this->delete($path)->assertNotFound();
-        $this->actingAs($this->customer)->get('/dashboard/templates')->assertDontSee('Paper Portfolio');
+        $this->actingAs($this->customer)->get('/dashboard/templates')->assertDontSee('Extra Paper');
     }
 
     public function test_deletion_rechecks_defaults_assignments_orders_and_saved_designs(): void
     {
         $this->actingAs($this->admin);
-        $default = PageTemplate::where('name', 'Studio')->sole();
-        $ordered = PageTemplate::where('name', 'Bistro')->sole();
-        $paper = PageTemplate::where('layout', 'paper')->sole();
+        $default = PageTemplate::where('name', 'Paper Portfolio')->sole();
+        $ordered = PageTemplate::create(['name' => 'Bistro', 'layout' => 'editorial', 'category' => 'cafe', 'palette' => 'clay', 'price_minor' => 900]);
+        $paper = PageTemplate::create(['name' => 'Extra Paper', 'layout' => 'paper', 'category' => 'personal', 'palette' => 'clay']);
         $page = $this->customer->currentPage();
         $page->template()->associate($this->folio)->save();
         $ordered->orders()->create(['user_id' => $this->customer->id, 'price_minor' => 900, 'status' => 'pending']);
@@ -117,11 +117,11 @@ class TemplateTest extends TestCase
         $page->items()->create(['title' => 'First project']);
         $url = $page->publicUrl();
         $path = "/dashboard/templates/{$this->folio->id}";
-        $this->get('/dashboard/templates')->assertOk()->assertSee('€9.00')->assertSee('Bistro');
+        $this->get('/dashboard/templates')->assertOk()->assertSee('€9.00')->assertSee('Café Sol');
         $this->get("$path/preview")->assertOk()->assertSee('First project')->assertSee('theme-editorial');
         $this->get($url)->assertNotFound();
         $page->update(['published' => true]);
-        $this->get($url)->assertSee('theme-classic');
+        $this->get($url)->assertSee('theme-paper');
         $this->post($path, ['action' => 'apply', 'price_minor' => 0])->assertForbidden();
         $this->post($path, ['action' => 'request', 'price_minor' => 1])->assertSessionHasErrors('template');
         $request = ['action' => 'request', 'price_minor' => 900];
@@ -134,12 +134,12 @@ class TemplateTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/templates')->assertOk()->assertSee('Approve unlock');
         $this->patch($review, ['decision' => 'approved'])->assertRedirect('/admin/templates');
         $this->patch($review, ['decision' => 'declined'])->assertNotFound();
-        $this->actingAs($this->customer)->get($url)->assertSee('theme-classic');
+        $this->actingAs($this->customer)->get($url)->assertSee('theme-paper');
         $this->post($path, ['action' => 'apply', 'price_minor' => 900])->assertRedirect('/dashboard/templates');
         $this->get($url)->assertSee('theme-editorial')->assertSee('First project')->assertDontSee('Preview ·');
-        $free = PageTemplate::where('name', 'Studio')->sole();
+        $free = PageTemplate::where('name', 'Paper Portfolio')->sole();
         $this->post("/dashboard/templates/$free->id", ['action' => 'apply', 'price_minor' => 0])->assertRedirect('/dashboard/templates');
-        $this->get($url)->assertSee('theme-classic');
+        $this->get($url)->assertSee('theme-paper');
         $this->folio->update(['available' => false]);
         $this->get('/dashboard/templates')->assertSee('Unlocked');
         $this->post($path, ['action' => 'apply', 'price_minor' => 900])->assertRedirect('/dashboard/templates');

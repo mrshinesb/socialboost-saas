@@ -141,7 +141,7 @@ class TemplateController extends Controller
                 'subject_id' => $design->id,
                 'metadata' => $design->only('name', 'category', 'price_minor', 'layout'),
             ]);
-            $design->delete();
+            $design->forceDelete();
 
             return [$design, $photos];
         });
