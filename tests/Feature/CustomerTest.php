@@ -49,6 +49,23 @@ class CustomerTest extends TestCase
         $this->assertDatabaseCount('customer_pages', 1);
     }
 
+    public function test_customer_pages_do_not_link_to_admin_sign_in(): void
+    {
+        foreach (['/login', '/register'] as $path) {
+            $this->get($path)->assertOk()
+                ->assertDontSee('Admin sign in')
+                ->assertDontSee(route('admin.login'));
+        }
+
+        $this->get('/admin/login')->assertOk()->assertSee('Administrator sign in');
+
+        $this->registerVerified($this->registration);
+        $this->get('/dashboard')->assertOk()
+            ->assertDontSee('Admin sign in')
+            ->assertDontSee(route('admin.login'));
+        $this->get('/admin/dashboard')->assertForbidden();
+    }
+
     public function test_customer_using_admin_login_reaches_only_the_customer_dashboard(): void
     {
         $this->registerVerified($this->registration);

@@ -23,8 +23,6 @@
                 <span>{{ auth()->user()->name }}</span>
                 <button class="secondary">{{ __('Sign out') }}</button>
             </form>
-        @else
-            <a href="{{ route('admin.login') }}">{{ __('Admin sign in ↗') }}</a>
         @endauth
     </div>
 </header>
