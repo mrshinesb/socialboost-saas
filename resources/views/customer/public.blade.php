@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($preview) && !$page->exists ? $preview->name : $page->display_name }} · CloudFolio</title>
+    <link rel="stylesheet" href="{{ asset('cloudfolio-ui.css') }}">
     @php($design = $preview ?? $page->template ?? \App\Models\PageTemplate::where('category',$page->category)->where('is_default',true)->first())
     @if($design?->layout === 'paper')
         <link rel="stylesheet" href="{{ asset('folio/paper.css') }}">
@@ -43,6 +44,14 @@
         @include('customer.gallery', ['manage' => false])
     </section>
 </main>
+@endif
+@if(!isset($preview) && $page->category === 'personal' && $page->published)
+    <nav class="public-profile-links" aria-label="{{ __('Personal pages') }}">
+        <a href="{{ $page->visitingCardUrl() }}">{{ __('Visiting Card') }}</a>
+        @if($page->wiki_published && $page->user->hasPublicUsername())
+            <a href="{{ $page->wikiUrl() }}">{{ $page->wikiTitle() }}</a>
+        @endif
+    </nav>
 @endif
 </body>
 </html>

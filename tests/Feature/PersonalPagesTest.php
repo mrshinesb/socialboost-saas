@@ -152,6 +152,8 @@ class PersonalPagesTest extends TestCase
     public function test_publishing_wiki_allows_public_reads_and_keeps_editing_owner_only(): void
     {
         $owner = User::factory()->create(['category' => 'personal', 'username' => 'alex', 'status' => 'active']);
+        $owner->currentPage()->update(['published' => true]);
+        $this->get('/alex')->assertOk()->assertSee(url('/alex/visitingcard'))->assertDontSee(url('/alex/wiki'));
         $entry = $owner->wikiEntries()->create(['title' => 'Notes', 'content' => 'Personal notes']);
         $this->get('/alex/wiki')->assertRedirect('/login');
         $this->putJson('/api/v1/page/wiki/visibility', ['published' => true])->assertUnauthorized();
@@ -163,6 +165,7 @@ class PersonalPagesTest extends TestCase
 
         $this->flushHeaders();
         auth()->forgetGuards();
+        $this->get('/alex')->assertOk()->assertSee(url('/alex/wiki'));
         $this->get('/alex/wiki')->assertOk()->assertSee('<h1>alex Wiki</h1>', false)
             ->assertSee('Personal notes')->assertDontSee('Edit entry');
         $this->get(route('wiki.edit', $entry))->assertRedirect('/login');

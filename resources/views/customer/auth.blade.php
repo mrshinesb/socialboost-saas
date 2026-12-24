@@ -1,9 +1,8 @@
 @extends('customer.layout')
 @section('title', $register ? __('Create account') : __('Sign in'))
 @section('content')
-<main class="wrap auth">
+<main class="wrap auth cf-enter">
     <div class="art" aria-hidden="true">
-        <div class="eyebrow">SOCIALBOOST</div>
         <h2>{{ __('Your work.') }}<br>{{ __('Your shop.') }}<br><em>{{ __('One QR.') }}</em></h2>
         <svg viewBox="0 0 480 300" fill="none">
             <g stroke="#c1b9ff" stroke-width="1.5">

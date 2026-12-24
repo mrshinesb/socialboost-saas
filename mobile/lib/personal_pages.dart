@@ -67,7 +67,7 @@ class _VisitingCardState extends State<VisitingCard> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Image.asset(
-                        'assets/cloudfolio-icon.png',
+                        'assets/cloudfolio-mark.webp',
                         width: 44,
                         height: 44,
                       ),

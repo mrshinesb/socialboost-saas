@@ -51,13 +51,31 @@ class Api {
 
   final Uri base;
   final http.Client _client;
-  String? token;
+  final _snapshots = <String, ({Future<String?> payload, DateTime expires})>{};
+  String? _token;
   VoidCallback? onUnauthorized;
+
+  String? get token => _token;
+
+  set token(String? value) {
+    if (value == _token) return;
+    _token = value;
+    _snapshots.clear();
+  }
 
   Uri endpoint(String path) =>
       Uri.parse('${base.toString().replaceFirst(RegExp(r'/+$'), '')}$path');
 
   Future<Object?> request(
+    String path, {
+    String method = 'GET',
+    Json? body,
+  }) async {
+    final payload = await _requestPayload(path, method: method, body: body);
+    return payload == null ? null : jsonDecode(payload);
+  }
+
+  Future<String?> _requestPayload(
     String path, {
     String method = 'GET',
     Json? body,
@@ -68,12 +86,36 @@ class Api {
       request.body = jsonEncode(body);
     }
     final response = await _send(request);
+    if (method != 'GET') _snapshots.clear();
     if (response.bodyBytes.isEmpty) return null;
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    return utf8.decode(response.bodyBytes);
   }
 
   Future<Json> object(String path, {String method = 'GET', Json? body}) async =>
       (await request(path, method: method, body: body)) as Json;
+
+  // Short-lived snapshots share requests across tabs. Decode each use so
+  // screen-local edits do not mutate a cached response.
+  Future<Json> snapshot(String path, {bool refresh = false}) async {
+    final now = DateTime.now();
+    var entry = _snapshots[path];
+    if (refresh || entry == null || !entry.expires.isAfter(now)) {
+      entry = (
+        payload: _requestPayload(path),
+        expires: now.add(const Duration(seconds: 20)),
+      );
+      _snapshots[path] = entry;
+    }
+
+    try {
+      return jsonDecode((await entry.payload)!) as Json;
+    } catch (_) {
+      if (identical(_snapshots[path]?.payload, entry.payload)) {
+        _snapshots.remove(path);
+      }
+      rethrow;
+    }
+  }
 
   Future<Json> upload(
     String path,
@@ -91,6 +133,7 @@ class Api {
         ),
       );
     final response = await _send(request);
+    _snapshots.clear();
     return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
   }
 

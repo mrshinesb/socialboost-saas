@@ -21,17 +21,17 @@ class PublicPage extends StatefulWidget {
 class _PublicPageState extends State<PublicPage> {
   late var _page = _load();
 
-  Future<({Json page, Json preferences})> _load() async {
+  Future<({Json page, Json preferences})> _load({bool refresh = false}) async {
     final results = await Future.wait([
-      widget.api.object('/page'),
-      widget.api.object('/preferences'),
+      widget.api.snapshot('/page', refresh: refresh),
+      widget.api.snapshot('/preferences', refresh: refresh),
     ]);
     return (page: results.first['data'] as Json, preferences: results.last);
   }
 
   Future<void> _refresh() async {
     setState(() {
-      _page = _load();
+      _page = _load(refresh: true);
     });
     try {
       await _page;
@@ -127,12 +127,7 @@ class _PublicPageState extends State<PublicPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Chip(
-                    label: Text(
-                      page['published'] == true ? 'Published' : 'Private',
-                    ),
-                    backgroundColor: page['published'] == true ? mint : null,
-                  ),
+                  PublicationStatus(published: page['published'] == true),
                   const SizedBox(height: 8),
                   Text(
                     textValue(page['display_name']),

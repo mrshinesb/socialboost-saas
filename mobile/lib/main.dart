@@ -132,41 +132,7 @@ class _CloudFolioState extends State<CloudFolio> {
     navigatorKey: _navigator,
     debugShowCheckedModeBanner: false,
     title: 'CloudFolio',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: violet),
-      scaffoldBackgroundColor: canvas,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: canvas,
-        foregroundColor: ink,
-      ),
-      cardTheme: CardThemeData(
-        margin: const EdgeInsets.only(bottom: 8),
-        color: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xffe6e5f1)),
-        ),
-      ),
-      navigationBarTheme: const NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: Color(0xffe7e2ff),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: violet,
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-    ),
+    theme: cloudFolioTheme(),
     home: _screen(),
   );
 
@@ -220,95 +186,134 @@ class _HomeState extends State<_Home> {
 
   void _selectTab(int index) => setState(() => _tab = index);
 
+  static const _destinations = [
+    (
+      label: 'Overview',
+      icon: Icons.space_dashboard_outlined,
+      selected: Icons.space_dashboard,
+    ),
+    (label: 'Page', icon: Icons.language_outlined, selected: Icons.language),
+    (
+      label: 'Public View',
+      icon: Icons.visibility_outlined,
+      selected: Icons.visibility,
+    ),
+    (
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      selected: Icons.settings,
+    ),
+  ];
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Image.asset(
-        'assets/cloudfolio-logo.png',
-        width: 138,
-        height: 46,
-        semanticLabel: 'CloudFolio',
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final content = AnimatedSwitcher(
+      duration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      switchInCurve: Curves.easeOutCubic,
+      child: KeyedSubtree(key: ValueKey(_tab), child: _selectedPage()),
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Image.asset(
+          'assets/cloudfolio-wordmark.webp',
+          width: 138,
+          height: 46,
+          semanticLabel: 'CloudFolio',
+        ),
+        actions: [
+          if (_tab == 0)
+            FutureBuilder<List<Json>>(
+              future: _workspaces,
+              builder: (context, snapshot) {
+                final workspaces = snapshot.data ?? [];
+                if (workspaces.length < 2) return const SizedBox.shrink();
+                return PopupMenuButton<int>(
+                  tooltip: 'Switch workspace',
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  initialValue: _workspaceId ?? workspaces.first['id'] as int,
+                  onSelected: (value) => setState(() => _workspaceId = value),
+                  itemBuilder: (context) => [
+                    for (final workspace in workspaces)
+                      PopupMenuItem(
+                        value: workspace['id'] as int,
+                        child: Text(textValue(workspace['name'])),
+                      ),
+                  ],
+                );
+              },
+            ),
+          const SizedBox(width: 8),
+        ],
       ),
-      actions: [
-        if (_tab == 0)
-          FutureBuilder<List<Json>>(
-            future: _workspaces,
-            builder: (context, snapshot) {
-              final workspaces = snapshot.data ?? [];
-              if (workspaces.length < 2) return const SizedBox.shrink();
-              return PopupMenuButton<int>(
-                tooltip: 'Switch workspace',
-                icon: const Icon(Icons.swap_horiz_rounded),
-                initialValue: _workspaceId ?? workspaces.first['id'] as int,
-                onSelected: (value) => setState(() => _workspaceId = value),
-                itemBuilder: (context) => [
-                  for (final workspace in workspaces)
-                    PopupMenuItem(
-                      value: workspace['id'] as int,
-                      child: Text(textValue(workspace['name'])),
-                    ),
-                ],
-              );
-            },
-          ),
-        const SizedBox(width: 8),
-      ],
+      body: wide
+          ? Row(
+              children: [
+                SafeArea(
+                  top: false,
+                  child: NavigationRail(
+                    selectedIndex: _tab,
+                    onDestinationSelected: _selectTab,
+                    labelType: NavigationRailLabelType.all,
+                    minWidth: 104,
+                    destinations: [
+                      for (final item in _destinations)
+                        NavigationRailDestination(
+                          icon: Icon(item.icon),
+                          selectedIcon: Icon(item.selected),
+                          label: Text(item.label),
+                        ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1, color: edge),
+                Expanded(child: content),
+              ],
+            )
+          : content,
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _selectTab,
+              destinations: [
+                for (final item in _destinations)
+                  NavigationDestination(
+                    icon: Icon(item.icon),
+                    selectedIcon: Icon(item.selected),
+                    label: item.label,
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _selectedPage() => switch (_tab) {
+    1 => PublicPage(api: widget.api),
+    2 => PublicViews(api: widget.api),
+    3 => Settings(api: widget.api, user: widget.user, signOut: widget.signOut),
+    _ => LoadView<List<Json>>(
+      future: _workspaces,
+      retry: () => setState(() {
+        _workspaces = widget.api.request('/workspaces').then(rows);
+      }),
+      builder: (workspaces) {
+        final selected =
+            workspaces.where((row) => row['id'] == _workspaceId).firstOrNull ??
+            workspaces.firstOrNull;
+        return Overview(
+          key: ValueKey(selected?['id']),
+          api: widget.api,
+          email: textValue(widget.user['email']),
+          workspace: selected,
+          openPage: () => _selectTab(1),
+          openPublicView: () => _selectTab(2),
+        );
+      },
     ),
-    body: switch (_tab) {
-      1 => PublicPage(api: widget.api),
-      2 => PublicViews(api: widget.api),
-      3 => Settings(
-        api: widget.api,
-        user: widget.user,
-        signOut: widget.signOut,
-      ),
-      _ => LoadView<List<Json>>(
-        future: _workspaces,
-        retry: () => setState(() {
-          _workspaces = widget.api.request('/workspaces').then(rows);
-        }),
-        builder: (workspaces) {
-          final selected =
-              workspaces
-                  .where((row) => row['id'] == _workspaceId)
-                  .firstOrNull ??
-              workspaces.firstOrNull;
-          return Overview(
-            key: ValueKey(selected?['id']),
-            api: widget.api,
-            email: textValue(widget.user['email']),
-            workspace: selected,
-            openPage: () => _selectTab(1),
-            openPublicView: () => _selectTab(2),
-          );
-        },
-      ),
-    },
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _tab,
-      onDestinationSelected: _selectTab,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.space_dashboard_outlined),
-          selectedIcon: Icon(Icons.space_dashboard),
-          label: 'Overview',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.language_outlined),
-          selectedIcon: Icon(Icons.language),
-          label: 'Page',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.visibility_outlined),
-          selectedIcon: Icon(Icons.visibility),
-          label: 'Public View',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings),
-          label: 'Settings',
-        ),
-      ],
-    ),
-  );
+  };
 }

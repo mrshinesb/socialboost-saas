@@ -18,35 +18,26 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) => ScreenList(
     children: [
       Heading(textValue(user['name']), subtitle: textValue(user['email'])),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.palette_outlined),
-          title: const Text('Page templates'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => Templates(api: api)),
-          ),
+      ActionCard(
+        icon: Icons.palette_outlined,
+        title: 'Page templates',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => Templates(api: api)),
         ),
       ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.receipt_long_outlined),
-          title: const Text('Plans and subscription'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => Plans(api: api)),
-          ),
+      ActionCard(
+        icon: Icons.receipt_long_outlined,
+        title: 'Plans and subscription',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => Plans(api: api)),
         ),
       ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.tune),
-          title: const Text('Language and currency'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _preferences(context),
-        ),
+      ActionCard(
+        icon: Icons.tune,
+        title: 'Language and currency',
+        onTap: () => _preferences(context),
       ),
       const SizedBox(height: 18),
       OutlinedButton.icon(
@@ -69,7 +60,7 @@ class Settings extends StatelessWidget {
 
   Future<void> _preferences(BuildContext context) async {
     try {
-      final result = await api.object('/preferences');
+      final result = await api.snapshot('/preferences');
       if (!context.mounted) return;
       final data = <String, dynamic>{
         'language': result['language'],

@@ -1,6 +1,6 @@
 @extends('customer.layout')
 @section('content')
-<main class="wrap dashboard {{ $page->cafe() ? 'cafe' : 'personal' }}">
+<main class="wrap dashboard cf-enter {{ $page->cafe() ? 'cafe' : 'personal' }}">
     @php
         $tabs = ['dashboard' => $page->cafe() ? 'My Shop' : 'Portfolio'];
         if ($page->category === 'personal') {
@@ -13,7 +13,7 @@
             'templates.index' => 'Templates',
         ];
     @endphp
-    <nav aria-label="Dashboard">
+    <nav class="dashboard-tabs" aria-label="Dashboard">
         @foreach($tabs as $route => $label)
             <a href="{{ route($route) }}" @if(request()->routeIs($route) || ($route === 'wiki.manage' && request()->routeIs('wiki.*', 'page.wiki'))) aria-current="page" @endif>{{ __($label) }}</a>
         @endforeach

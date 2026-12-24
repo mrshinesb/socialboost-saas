@@ -1,6 +1,6 @@
 <article>
         <div class="visiting-intro">
-            <img src="{{ asset('cloudfolio-icon.png') }}" width="48" height="48" alt="CloudFolio">
+            <img src="{{ asset('cloudfolio-mark.webp') }}" width="48" height="48" alt="CloudFolio">
             <h1>{{ $page->display_name }}</h1>
             @if($page->headline)<p class="visiting-headline">{{ $page->headline }}</p>@endif
             @if($page->location)<p class="visiting-location">{{ $page->location }}</p>@endif

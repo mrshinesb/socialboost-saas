@@ -5,13 +5,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · CloudFolio</title>
+    <link rel="stylesheet" href="{{ asset('cloudfolio-ui.css') }}">
     <link rel="stylesheet" href="{{ asset('customer.css') }}">
 </head>
-<body>
-<header>
+<body class="cf-shell">
+<header class="site-header">
     <div class="wrap bar">
         <a class="brand" href="{{ route('dashboard') }}">
-            <img src="{{ asset('cloudfolio-logo.png') }}" width="156" height="52" alt="CloudFolio">
+            <img src="{{ asset('cloudfolio-wordmark.webp') }}" width="156" height="52" alt="CloudFolio">
         </a>
         @auth
             <form class="identity" method="post" action="{{ route('logout') }}">

@@ -18,6 +18,38 @@ http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  test(
+    'tab snapshots share requests and refresh after an edit or sign-in',
+    () async {
+      var reads = 0;
+      final api = Api(
+        Uri.parse('https://cloudfolio.example/api/v1'),
+        client: MockClient((request) async {
+          if (request.method == 'GET') {
+            return jsonResponse({'version': ++reads});
+          }
+          return jsonResponse({'saved': true});
+        }),
+      )..token = 'first-account';
+      addTearDown(api.close);
+
+      final results = await Future.wait([
+        api.snapshot('/page'),
+        api.snapshot('/page'),
+      ]);
+      expect(reads, 1);
+      results.first['version'] = 99;
+      expect(results.last['version'], 1);
+      expect((await api.snapshot('/page'))['version'], 1);
+
+      await api.request('/page', method: 'PUT', body: {});
+      expect((await api.snapshot('/page'))['version'], 2);
+      expect((await api.snapshot('/page', refresh: true))['version'], 3);
+      api.token = 'second-account';
+      expect((await api.snapshot('/page'))['version'], 4);
+    },
+  );
+
   testWidgets(
     'personal users can open Visiting Card and save an entry in their wiki',
     (tester) async {

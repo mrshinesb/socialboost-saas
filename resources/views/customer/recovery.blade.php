@@ -1,7 +1,7 @@
 @extends('customer.layout')
 @section('title',__('Account recovery'))
 @section('content')
-<main class="card access">
+<main class="card access cf-enter">
     <h1>{{ match($mode) {'reset'=>__('Set a new password'),'username'=>__('Forgot username?'),default=>__('Forgot password?')} }}</h1>
     <p>{{ match($mode) {'reset'=>__('Use at least 10 characters.'),'username'=>__('Enter your account email to receive your username.'),default=>__('Enter your account email to receive a password reset link.')} }}</p>
     @if(session('status'))<p role="status">{{ __(session('status')) }}</p>@endif

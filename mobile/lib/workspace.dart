@@ -26,13 +26,16 @@ class Overview extends StatefulWidget {
 class _OverviewState extends State<Overview> {
   late var _summary = _load();
 
-  Future<Json> _load() => widget.workspace == null
+  Future<Json> _load({bool refresh = false}) => widget.workspace == null
       ? Future.value({})
-      : widget.api.object('/dashboard?workspace_id=${widget.workspace!['id']}');
+      : widget.api.snapshot(
+          '/dashboard?workspace_id=${widget.workspace!['id']}',
+          refresh: refresh,
+        );
 
   Future<void> _refresh() async {
     setState(() {
-      _summary = _load();
+      _summary = _load(refresh: true);
     });
     try {
       await _summary;
@@ -87,21 +90,15 @@ class _OverviewState extends State<Overview> {
               child: Text('There are no active workspaces for this account.'),
             ),
           const Heading('Quick actions'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.language_rounded),
-              title: const Text('Manage public page'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: widget.openPage,
-            ),
+          ActionCard(
+            icon: Icons.language_rounded,
+            title: 'Manage public page',
+            onTap: widget.openPage,
           ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.public),
-              title: const Text('Preview public pages'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: widget.openPublicView,
-            ),
+          ActionCard(
+            icon: Icons.public,
+            title: 'Preview public pages',
+            onTap: widget.openPublicView,
           ),
           if (workspace != null) ...[
             Card(
@@ -159,7 +156,7 @@ class _Metric extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xffe6e5f1)),
+      border: Border.all(color: edge),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

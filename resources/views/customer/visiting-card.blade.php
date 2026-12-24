@@ -5,10 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $page->display_name }} · {{ __('Visiting Card') }}</title>
+    <link rel="stylesheet" href="{{ asset('cloudfolio-ui.css') }}">
     <link rel="stylesheet" href="{{ asset('customer.css') }}">
 </head>
 <body class="visiting-page">
-<main class="wrap visiting-card visiting-card--{{ $page->personalTemplate('visiting-card') }}">
+<main class="wrap cf-enter visiting-card visiting-card--{{ $page->personalTemplate('visiting-card') }}">
     @include('customer.visiting-card-content')
     @if(auth()->id() === $page->user_id && ! auth()->user()->needsVerification())
         <p><a href="{{ route('profile') }}">{{ __('Edit profile details') }}</a></p>

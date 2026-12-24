@@ -1,7 +1,7 @@
 @extends('customer.layout')
 @section('title',__('Verify your email'))
 @section('content')
-<main class="card access">
+<main class="card access cf-enter">
     <h1>{{ __('Check your email') }}</h1>
     <p>{{ __('Enter the six-digit code sent to') }} <strong>{{ auth()->user()->email }}</strong> {{ __('to verify') }} <strong>{{ auth()->user()->username }}</strong>.</p>
     <p>{{ __('Codes expire after :count minutes.', ['count' => \App\Services\EmailVerificationCodes::MINUTES]) }}</p>

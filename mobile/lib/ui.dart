@@ -5,7 +5,88 @@ import 'api.dart';
 const ink = Color(0xff171832);
 const violet = Color(0xff5843d8);
 const mint = Color(0xffc9f5d6);
-const canvas = Color(0xfff6f6fb);
+const canvas = Color(0xfff7f6fb);
+const mist = Color(0xffefebfb);
+const edge = Color(0xffe4e0ef);
+
+ThemeData cloudFolioTheme() {
+  final scheme = ColorScheme.fromSeed(seedColor: violet);
+  final field = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: const BorderSide(color: edge),
+  );
+  final button = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(14),
+  );
+
+  return ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: canvas,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xfffcfbff),
+      foregroundColor: ink,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(
+        color: ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      shape: Border(bottom: BorderSide(color: edge)),
+    ),
+    cardTheme: CardThemeData(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: edge),
+      ),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: mist,
+      surfaceTintColor: Colors.transparent,
+    ),
+    navigationRailTheme: const NavigationRailThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: mist,
+      selectedIconTheme: IconThemeData(color: violet),
+      selectedLabelTextStyle: TextStyle(
+        color: ink,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: field,
+      enabledBorder: field,
+      focusedBorder: field.copyWith(
+        borderSide: const BorderSide(color: violet, width: 2),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: violet,
+        minimumSize: const Size(0, 48),
+        shape: button,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink,
+        minimumSize: const Size(0, 44),
+        side: const BorderSide(color: edge),
+        shape: button,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: ink,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
 
 String textValue(Object? value) => value?.toString() ?? '';
 String money(Object? minor, Object? currency) =>
@@ -37,10 +118,16 @@ Future<bool> confirm(BuildContext context, String question) async =>
     false;
 
 class ScreenList extends StatelessWidget {
-  const ScreenList({super.key, required this.children, this.refresh});
+  const ScreenList({
+    super.key,
+    required this.children,
+    this.refresh,
+    this.maxWidth = 700,
+  });
 
   final List<Widget> children;
   final Future<void> Function()? refresh;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +137,7 @@ class ScreenList extends StatelessWidget {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
@@ -77,14 +164,76 @@ class Heading extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800),
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
         ),
         if (subtitle != null)
           Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
       ],
+    ),
+  );
+}
+
+class ActionCard extends StatelessWidget {
+  const ActionCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: mist,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Icon(icon, size: 20, color: violet),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap,
+    ),
+  );
+}
+
+class PublicationStatus extends StatelessWidget {
+  const PublicationStatus({super.key, required this.published});
+
+  final bool published;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: published ? const Color(0xffe4f6ec) : mist,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      published ? 'Published' : 'Private',
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: published ? const Color(0xff1d6848) : ink,
+      ),
     ),
   );
 }
@@ -266,10 +415,21 @@ class _PrivateImageState extends State<PrivateImage> {
       if (!snapshot.hasData) {
         return const Center(child: CircularProgressIndicator(strokeWidth: 2));
       }
-      return Image.memory(
-        snapshot.requireData,
-        fit: widget.fit,
-        width: double.infinity,
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.hasBoundedWidth
+              ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
+                    .round()
+                    .clamp(1, 1200)
+                    .toInt()
+              : null;
+          return Image.memory(
+            snapshot.requireData,
+            fit: widget.fit,
+            width: double.infinity,
+            cacheWidth: width,
+          );
+        },
       );
     },
   );

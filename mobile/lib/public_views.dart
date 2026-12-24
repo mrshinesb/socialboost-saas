@@ -19,11 +19,12 @@ class PublicViews extends StatefulWidget {
 class _PublicViewsState extends State<PublicViews> {
   late Future<Json> _data = _load();
 
-  Future<Json> _load() => widget.api.object('/page');
+  Future<Json> _load({bool refresh = false}) =>
+      widget.api.snapshot('/page', refresh: refresh);
 
   Future<void> _refresh() async {
     setState(() {
-      _data = _load();
+      _data = _load(refresh: true);
     });
     try {
       await _data;
@@ -34,7 +35,7 @@ class _PublicViewsState extends State<PublicViews> {
 
   Future<void> _editProfile(Json page) async {
     try {
-      final preferences = await widget.api.object('/preferences');
+      final preferences = await widget.api.snapshot('/preferences');
       if (!mounted) return;
       final saved = await editProfile(
         context,
@@ -98,7 +99,7 @@ class _PublicViewsState extends State<PublicViews> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              Text(url == null ? 'Private' : 'Published'),
+              PublicationStatus(published: url != null),
             ],
           ),
           const SizedBox(height: 8),
@@ -141,40 +142,62 @@ class _PublicViewsState extends State<PublicViews> {
     builder: (result) {
       final page = result['data'] as Json;
       final personal = page['category'] == 'personal';
+      final cards = [
+        _pageCard(
+          title: personal ? 'Portfolio' : 'Café menu',
+          icon: personal ? Icons.collections_outlined : Icons.restaurant_menu,
+          url: page['published'] == true ? page['public_url'] as String? : null,
+          view: () => openPortfolioPreview(
+            context,
+            widget.api,
+            title: personal ? 'Portfolio' : 'Café menu',
+          ),
+          edit: () => _editProfile(page),
+        ),
+        if (personal) ...[
+          _pageCard(
+            title: 'Visiting Card',
+            icon: Icons.badge_outlined,
+            url: page['visiting_card_url'] as String?,
+            edit: () => _editCard(page),
+          ),
+          _pageCard(
+            title: wikiTitle(page),
+            actionName: 'wiki',
+            icon: Icons.menu_book_outlined,
+            url: page['wiki_published'] == true
+                ? page['wiki_url'] as String?
+                : null,
+            edit: () => _editWiki(page),
+          ),
+        ],
+      ];
+
       return ScreenList(
         refresh: _refresh,
         children: [
           const Heading('Public pages'),
-          _pageCard(
-            title: personal ? 'Portfolio' : 'Café menu',
-            icon: personal ? Icons.collections_outlined : Icons.restaurant_menu,
-            url: page['published'] == true
-                ? page['public_url'] as String?
-                : null,
-            view: () => openPortfolioPreview(
-              context,
-              widget.api,
-              title: personal ? 'Portfolio' : 'Café menu',
-            ),
-            edit: () => _editProfile(page),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (!personal || constraints.maxWidth < 640) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: cards,
+                );
+              }
+              const gap = 12.0;
+              return Wrap(
+                spacing: gap,
+                children: [
+                  for (final card in cards)
+                    SizedBox(
+                      width: (constraints.maxWidth - gap) / 2,
+                      child: card,
+                    ),
+                ],
+              );
+            },
           ),
-          if (personal) ...[
-            _pageCard(
-              title: 'Visiting Card',
-              icon: Icons.badge_outlined,
-              url: page['visiting_card_url'] as String?,
-              edit: () => _editCard(page),
-            ),
-            _pageCard(
-              title: wikiTitle(page),
-              actionName: 'wiki',
-              icon: Icons.menu_book_outlined,
-              url: page['wiki_published'] == true
-                  ? page['wiki_url'] as String?
-                  : null,
-              edit: () => _editWiki(page),
-            ),
-          ],
         ],
       );
     },

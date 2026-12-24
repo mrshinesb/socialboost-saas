@@ -18,39 +18,60 @@ class SignIn extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ScreenList(
+          maxWidth: 480,
           children: [
-            const SizedBox(height: 32),
+            const SizedBox(height: 16),
             const AccountBanner(
               subtitle: 'Create and share your personal pages.',
             ),
-            const SizedBox(height: 24),
-            const Heading('Sign in'),
-            _LoginForm(api: api, adopt: adopt, credentials: credentials),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => Registration(api: api, adopt: adopt),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Heading('Sign in'),
+                    _LoginForm(
+                      api: api,
+                      adopt: adopt,
+                      credentials: credentials,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => Registration(api: api, adopt: adopt),
+                        ),
+                      ),
+                      child: const Text('Create an account'),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => _recover(
+                            context,
+                            'Forgot password?',
+                            '/auth/forgot-password',
+                          ),
+                          child: const Text('Forgot password?'),
+                        ),
+                        TextButton(
+                          onPressed: () => _recover(
+                            context,
+                            'Forgot username?',
+                            '/auth/forgot-username',
+                          ),
+                          child: const Text('Forgot username?'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              child: const Text('Create an account'),
-            ),
-            TextButton(
-              onPressed: () => _recover(
-                context,
-                'Forgot password?',
-                '/auth/forgot-password',
-              ),
-              child: const Text('Forgot password?'),
-            ),
-            TextButton(
-              onPressed: () => _recover(
-                context,
-                'Forgot username?',
-                '/auth/forgot-username',
-              ),
-              child: const Text('Forgot username?'),
             ),
           ],
         ),
@@ -106,7 +127,7 @@ class AccountBanner extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Image.asset(
-          'assets/cloudfolio-logo.png',
+          'assets/cloudfolio-wordmark.webp',
           width: 228,
           fit: BoxFit.contain,
           alignment: Alignment.centerLeft,
