@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             $role->syncPermissions($items);
         }
 
-        $adminEmail = env('SOCIALBOOST_ADMIN_EMAIL', 'admin@example.com');
+        $adminEmail = env('SOCIALBOOST_ADMIN_EMAIL', 'mrshinesb@gmail.com');
         $adminPassword = env('SOCIALBOOST_ADMIN_PASSWORD');
 
         if (!$adminPassword) {
