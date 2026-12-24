@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
+import 'personal_pages.dart';
 import 'profile_views.dart';
+import 'profile_editor.dart';
 import 'ui.dart';
 import 'web_page.dart';
 import 'workspace.dart';
@@ -18,7 +20,6 @@ class PublicPage extends StatefulWidget {
 
 class _PublicPageState extends State<PublicPage> {
   late var _page = _load();
-  bool _mediaBusy = false;
 
   Future<({Json page, Json preferences})> _load() async {
     final results = await Future.wait([
@@ -40,71 +41,7 @@ class _PublicPageState extends State<PublicPage> {
   }
 
   Future<void> _profile(Json page, Json languages) async {
-    final data = <String, dynamic>{
-      'published': page['published'],
-      'public_language': page['public_language'],
-    };
-    final saved = await edit(
-      context,
-      Editor(
-        title: 'Edit public page',
-        content: Column(
-          children: [
-            field(
-              'Display name',
-              (v) => data['display_name'] = v,
-              value: page['display_name'],
-              required: true,
-            ),
-            field(
-              'Headline',
-              (v) => data['headline'] = v,
-              value: page['headline'],
-            ),
-            field('Bio', (v) => data['bio'] = v, value: page['bio'], lines: 4),
-            field(
-              'Location',
-              (v) => data['location'] = v,
-              value: page['location'],
-            ),
-            field(
-              'Website',
-              (v) => data['website'] = v,
-              value: page['website'],
-              keyboard: TextInputType.url,
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: page['public_language'] as String? ?? '',
-              decoration: const InputDecoration(labelText: 'Public language'),
-              items: [
-                const DropdownMenuItem(
-                  value: '',
-                  child: Text('Use account language'),
-                ),
-                for (final entry in languages.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(textValue(entry.value)),
-                  ),
-              ],
-              onChanged: (value) =>
-                  data['public_language'] = value == '' ? null : value,
-            ),
-            const SizedBox(height: 12),
-            StatefulBuilder(
-              builder: (context, update) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Published'),
-                value: data['published'] == true,
-                onChanged: (value) => update(() => data['published'] = value),
-              ),
-            ),
-          ],
-        ),
-        save: () async =>
-            widget.api.request('/page', method: 'PUT', body: data),
-      ),
-    );
+    final saved = await editProfile(context, widget.api, page, languages);
     if (mounted && saved) await _refresh();
   }
 
@@ -125,28 +62,6 @@ class _PublicPageState extends State<PublicPage> {
       if (mounted) await _refresh();
     } catch (error) {
       if (mounted) notice(context, error);
-    }
-  }
-
-  Future<void> _video({bool remove = false}) async {
-    if (_mediaBusy) return;
-    setState(() => _mediaBusy = true);
-    try {
-      if (remove) {
-        if (!await confirm(context, 'Remove your profile video?') || !mounted) {
-          return;
-        }
-        await widget.api.request('/page/video', method: 'DELETE');
-      } else {
-        final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
-        if (file == null || !mounted) return;
-        await widget.api.upload('/page/video', 'video', file);
-      }
-      if (mounted) await _refresh();
-    } catch (error) {
-      if (mounted) notice(context, error);
-    } finally {
-      if (mounted) setState(() => _mediaBusy = false);
     }
   }
 
@@ -195,27 +110,6 @@ class _PublicPageState extends State<PublicPage> {
     );
   }
 
-  Future<void> _openPage() async {
-    try {
-      final response = await widget.api.object('/page');
-      final page = response['data'] as Json;
-      if (!mounted) return;
-      final preview = page['owner_preview_url'] as String?;
-      if (preview == null) {
-        notice(context, 'Publish your page to open it here.');
-        return;
-      }
-      await openWebPage(
-        context,
-        widget.api,
-        Uri.tryParse(preview),
-        'Public page',
-      );
-    } catch (error) {
-      if (mounted) notice(context, error);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => LoadView(
     future: _page,
@@ -223,7 +117,6 @@ class _PublicPageState extends State<PublicPage> {
     builder: (data) {
       final page = data.page;
       final cafe = page['category'] == 'cafe';
-      final hasVideo = page['video_url'] != null;
       return ScreenList(
         refresh: _refresh,
         children: [
@@ -267,7 +160,8 @@ class _PublicPageState extends State<PublicPage> {
                       ),
                       if (page['published'] == true)
                         TextButton.icon(
-                          onPressed: _openPage,
+                          onPressed: () =>
+                              openPortfolioPreview(context, widget.api),
                           icon: const Icon(Icons.language),
                           label: const Text('Open page'),
                         ),
@@ -278,6 +172,44 @@ class _PublicPageState extends State<PublicPage> {
             ),
           ),
           const SizedBox(height: 12),
+          if (page['category'] == 'personal') ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Visiting Card'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final editProfile = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => VisitingCard(
+                        api: widget.api,
+                        page: page,
+                        onTemplateChanged: (template) =>
+                            page['visiting_card_template'] = template,
+                      ),
+                    ),
+                  );
+                  if (mounted && editProfile == true) {
+                    await _profile(page, data.preferences['languages'] as Json);
+                  }
+                },
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(wikiTitle(page)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MyWiki(api: widget.api, page: page),
+                  ),
+                ),
+              ),
+            ),
+          ],
           Card(
             child: ListTile(
               leading: const Icon(Icons.visibility_outlined),
@@ -308,28 +240,6 @@ class _PublicPageState extends State<PublicPage> {
                   ),
                 ),
               ),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.video_library_outlined),
-              title: Text(
-                hasVideo ? 'Replace profile video' : 'Upload profile video',
-              ),
-              subtitle: const Text('Up to 5 seconds and 5 MB'),
-              onTap: _mediaBusy ? null : () => _video(),
-              trailing: _mediaBusy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : hasVideo
-                  ? IconButton(
-                      tooltip: 'Remove video',
-                      onPressed: () => _video(remove: true),
-                      icon: const Icon(Icons.delete_outline),
-                    )
-                  : null,
             ),
           ),
           Card(
@@ -395,6 +305,7 @@ class PageItems extends StatelessWidget {
                 keyboard: const TextInputType.numberWithOptions(decimal: true),
               ),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: currency,
                 decoration: const InputDecoration(labelText: 'Currency'),
                 items: [

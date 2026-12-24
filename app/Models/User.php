@@ -53,6 +53,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(CustomerPage::class);
     }
 
+    public function wikiEntries()
+    {
+        return $this->hasMany(WikiEntry::class);
+    }
+
     public function scopePublished($query)
     {
         return $query->where('users.status', 'active')->whereHas('pages', fn ($pages) => $pages
@@ -63,8 +68,8 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         if ($category !== $this->category) {
             DB::transaction(function () use ($category) {
-                $this->pages()->update(['published' => false]);
                 $this->update(['category' => $category]);
+                $this->pages()->update(['published' => false, 'wiki_published' => false]);
             });
         }
     }

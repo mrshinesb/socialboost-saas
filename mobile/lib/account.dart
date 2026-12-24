@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'ui.dart';
-import 'web_page.dart';
 
 class SignIn extends StatelessWidget {
   const SignIn({super.key, required this.api, required this.adopt});
@@ -22,8 +21,7 @@ class SignIn extends StatelessWidget {
           children: [
             const SizedBox(height: 32),
             const AccountBanner(
-              title: 'CloudFolio',
-              subtitle: 'Manage your page and drafts from your phone.',
+              subtitle: 'Create and share your personal pages.',
             ),
             const SizedBox(height: 24),
             const Heading('Sign in'),
@@ -53,10 +51,6 @@ class SignIn extends StatelessWidget {
                 '/auth/forgot-username',
               ),
               child: const Text('Forgot username?'),
-            ),
-            TextButton(
-              onPressed: () => openAdminLogin(context, api),
-              child: const Text('Admin sign-in'),
             ),
           ],
         ),
@@ -92,46 +86,48 @@ class SignIn extends StatelessWidget {
 }
 
 class AccountBanner extends StatelessWidget {
-  const AccountBanner({super.key, required this.title, required this.subtitle});
-  final String title;
+  const AccountBanner({super.key, this.title, required this.subtitle});
+  final String? title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(28),
     decoration: BoxDecoration(
-      color: ink,
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xfffaf8ff), Color(0xffe6f4ff), Color(0xffddf5e9)],
+      ),
+      border: Border.all(color: const Color(0xffe4def4)),
       borderRadius: BorderRadius.circular(26),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Image.asset(
-            'assets/cloudfolio-icon.png',
-            semanticLabel: 'CloudFolio',
-          ),
+        Image.asset(
+          'assets/cloudfolio-logo.png',
+          width: 228,
+          fit: BoxFit.contain,
+          alignment: Alignment.centerLeft,
+          semanticLabel: 'CloudFolio',
         ),
-        const SizedBox(height: 24),
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 32,
-            height: 1.1,
+        if (title case final heading?) ...[
+          const SizedBox(height: 12),
+          Text(
+            heading,
+            style: const TextStyle(
+              color: ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 28,
+              height: 1.15,
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 8),
         Text(
           subtitle,
-          style: const TextStyle(color: Color(0xffd5d4eb), fontSize: 15),
+          style: const TextStyle(color: Color(0xff504b67), fontSize: 15),
         ),
       ],
     ),
@@ -342,6 +338,7 @@ class _RegistrationState extends State<Registration> {
               secret: true,
             ),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: 'personal',
               decoration: const InputDecoration(labelText: 'Page type'),
               items: const [
@@ -352,6 +349,7 @@ class _RegistrationState extends State<Registration> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               initialValue: _data['plan_id'] as int,
               decoration: const InputDecoration(labelText: 'Plan'),
               items: [
@@ -360,6 +358,8 @@ class _RegistrationState extends State<Registration> {
                     value: plan['id'] as int,
                     child: Text(
                       '${plan['name']} · ${money(plan['price_minor'], plan['currency'])}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],

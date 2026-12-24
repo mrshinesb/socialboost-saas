@@ -10,10 +10,20 @@ class CustomerPageResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $personal = $this->category === 'personal';
+
         return $this->only(['id', 'category', 'display_name', 'headline', 'bio', 'location', 'website', 'public_language']) + [
             'published' => (bool) $this->published,
             'template_id' => $this->page_template_id,
             'public_url' => $this->publicUrl(),
+            'visiting_card_url' => $personal && $this->published ? $this->visitingCardUrl() : null,
+            'visiting_card_template' => $personal ? $this->personalTemplate('visiting-card') : null,
+            'wiki_template' => $personal ? $this->personalTemplate('wiki') : null,
+            'wiki_title' => $personal ? $this->wikiTitle() : null,
+            'wiki_published' => $personal && (bool) $this->wiki_published,
+            'wiki_url' => $personal && $this->user->hasPublicUsername()
+                ? $this->wikiUrl()
+                : null,
             'owner_preview_url' => $this->published
                 ? URL::temporarySignedRoute('page.owner-preview', now()->addMinutes(15), ['page' => $this->public_id])
                 : null,

@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'account.dart';
 import 'api.dart';
 import 'public_page.dart';
+import 'public_views.dart';
 import 'settings.dart';
 import 'ui.dart';
 import 'workspace.dart';
@@ -229,7 +230,7 @@ class _HomeState extends State<_Home> {
         semanticLabel: 'CloudFolio',
       ),
       actions: [
-        if (_tab == 0 || _tab == 2)
+        if (_tab == 0)
           FutureBuilder<List<Json>>(
             future: _workspaces,
             builder: (context, snapshot) {
@@ -255,6 +256,7 @@ class _HomeState extends State<_Home> {
     ),
     body: switch (_tab) {
       1 => PublicPage(api: widget.api),
+      2 => PublicViews(api: widget.api),
       3 => Settings(
         api: widget.api,
         user: widget.user,
@@ -271,20 +273,14 @@ class _HomeState extends State<_Home> {
                   .where((row) => row['id'] == _workspaceId)
                   .firstOrNull ??
               workspaces.firstOrNull;
-          return _tab == 2
-              ? Drafts(
-                  key: ValueKey(selected?['id']),
-                  api: widget.api,
-                  workspace: selected,
-                )
-              : Overview(
-                  key: ValueKey(selected?['id']),
-                  api: widget.api,
-                  email: textValue(widget.user['email']),
-                  workspace: selected,
-                  openPage: () => _selectTab(1),
-                  openDrafts: () => _selectTab(2),
-                );
+          return Overview(
+            key: ValueKey(selected?['id']),
+            api: widget.api,
+            email: textValue(widget.user['email']),
+            workspace: selected,
+            openPage: () => _selectTab(1),
+            openPublicView: () => _selectTab(2),
+          );
         },
       ),
     },
@@ -303,9 +299,9 @@ class _HomeState extends State<_Home> {
           label: 'Page',
         ),
         NavigationDestination(
-          icon: Icon(Icons.edit_note_outlined),
-          selectedIcon: Icon(Icons.edit_note),
-          label: 'Drafts',
+          icon: Icon(Icons.visibility_outlined),
+          selectedIcon: Icon(Icons.visibility),
+          label: 'Public View',
         ),
         NavigationDestination(
           icon: Icon(Icons.settings_outlined),

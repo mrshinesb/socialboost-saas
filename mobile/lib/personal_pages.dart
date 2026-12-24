@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'api.dart';
+import 'personal_templates.dart';
+import 'ui.dart';
+import 'web_page.dart';
+import 'workspace.dart';
+
+String wikiTitle(Json page) => page['wiki_title'] as String? ?? 'Wiki';
+
+class VisitingCard extends StatefulWidget {
+  const VisitingCard({
+    super.key,
+    required this.api,
+    required this.page,
+    required this.onTemplateChanged,
+  });
+
+  final Api api;
+  final Json page;
+  final ValueChanged<String> onTemplateChanged;
+
+  @override
+  State<VisitingCard> createState() => _VisitingCardState();
+}
+
+class _VisitingCardState extends State<VisitingCard> {
+  late String _template =
+      widget.page['visiting_card_template'] as String? ?? 'studio';
+
+  @override
+  Widget build(BuildContext context) {
+    final api = widget.api;
+    final page = widget.page;
+    final url = page['visiting_card_url'] as String?;
+    final name = textValue(page['display_name']);
+    final style = PersonalTemplateStyle.forId(_template);
+    final gradientEnd = style.gradientEnd;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Visiting Card')),
+      body: ScreenList(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: style.background,
+              gradient: gradientEnd != null
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [style.background, gradientEnd],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: style.border),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: style.foreground, height: 1.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Image.asset(
+                        'assets/cloudfolio-icon.png',
+                        width: 44,
+                        height: 44,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: style.headingFamily,
+                      ),
+                    ),
+                    if (textValue(page['headline']).isNotEmpty)
+                      Text(textValue(page['headline'])),
+                    if (textValue(page['location']).isNotEmpty)
+                      Text(textValue(page['location'])),
+                    if (textValue(page['bio']).isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(textValue(page['bio'])),
+                    ],
+                    if (textValue(page['website']).isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SelectableText(textValue(page['website'])),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PersonalTemplateButton(
+                api: api,
+                kind: 'visiting-card',
+                onSelected: (template) {
+                  setState(() => _template = template);
+                  widget.onTemplateChanged(template);
+                },
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Edit profile details'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (url == null)
+            const Text('Publish your portfolio to share your visiting card.')
+          else ...[
+            const Heading('Share your card'),
+            Center(
+              child: SizedBox.square(
+                dimension: 220,
+                child: PrivateImage(
+                  api: api,
+                  path: '/page/visiting-card/qr.png',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: url));
+                    if (context.mounted) {
+                      notice(context, 'Visiting card link copied.');
+                    }
+                  },
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy card link'),
+                ),
+                OutlinedButton(
+                  onPressed: () => openWebPage(
+                    context,
+                    api,
+                    Uri.tryParse(url),
+                    'Visiting Card',
+                  ),
+                  child: const Text('Open card'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class MyWiki extends StatefulWidget {
+  const MyWiki({super.key, required this.api, required this.page});
+
+  final Api api;
+  final Json page;
+
+  @override
+  State<MyWiki> createState() => _MyWikiState();
+}
+
+class _MyWikiState extends State<MyWiki> {
+  bool _publishing = false;
+
+  Future<void> _setPublished(bool published) async {
+    setState(() => _publishing = true);
+    try {
+      final result = await widget.api.object(
+        '/page/wiki/visibility',
+        method: 'PUT',
+        body: {'published': published},
+      );
+      if (!mounted) return;
+      setState(() {
+        widget.page['wiki_published'] = result['wiki_published'];
+        widget.page['wiki_url'] = result['wiki_url'];
+      });
+    } catch (error) {
+      if (mounted) notice(context, error);
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = widget.api;
+    final style = PersonalTemplateStyle.forId(
+      widget.page['wiki_template'] as String? ?? 'notebook',
+    );
+    final url = widget.page['wiki_url'] as String?;
+    final published = widget.page['wiki_published'] == true;
+    return Scaffold(
+      appBar: AppBar(title: Text(wikiTitle(widget.page))),
+      body: Records(
+        api: api,
+        path: '/page/wiki',
+        title: 'Private entries',
+        header: Container(
+          padding: const EdgeInsets.all(18),
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: style.background,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: style.border),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Text(
+                published ? 'Published wiki' : 'Private entries',
+                style: TextStyle(
+                  color: style.foreground,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 22,
+                  fontFamily: style.headingFamily,
+                ),
+              ),
+              PersonalTemplateButton(
+                api: api,
+                kind: 'wiki',
+                onSelected: (template) {
+                  setState(() => widget.page['wiki_template'] = template);
+                },
+              ),
+              if (url != null) ...[
+                const Text(
+                  'Publishing makes all current and future wiki entries visible at your link.',
+                ),
+                FilledButton(
+                  onPressed: _publishing
+                      ? null
+                      : () => _setPublished(!published),
+                  child: Text(published ? 'Make wiki private' : 'Publish wiki'),
+                ),
+                if (published) ...[
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: url));
+                      if (context.mounted) notice(context, 'Wiki link copied.');
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: const Text('Copy wiki link'),
+                  ),
+                  TextButton(
+                    onPressed: () => openWebPage(
+                      context,
+                      api,
+                      Uri.tryParse(url),
+                      wikiTitle(widget.page),
+                    ),
+                    child: const Text('View wiki'),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+        empty:
+            'Add an entry for notes, guides, or things you want to remember.',
+        addLabel: 'New entry',
+        create: () => _editEntry(context, api),
+        tile: (entry, refresh) => ListTile(
+          leading: Icon(Icons.article_outlined, color: style.accent),
+          title: Text(
+            textValue(entry['title']),
+            style: TextStyle(fontFamily: style.headingFamily),
+          ),
+          subtitle: Text(
+            textValue(entry['excerpt']),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            await Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _WikiArticle(
+                  api: api,
+                  id: entry['id'] as int,
+                  style: style,
+                ),
+              ),
+            );
+            if (context.mounted) await refresh();
+          },
+        ),
+      ),
+    );
+  }
+}
+
+Future<bool> _editEntry(BuildContext context, Api api, [Json? entry]) {
+  final values = <String, dynamic>{};
+  final id = entry?['id'];
+  return edit(
+    context,
+    Editor(
+      title: id == null ? 'New wiki entry' : 'Edit wiki entry',
+      content: Column(
+        children: [
+          field(
+            'Title',
+            (value) => values['title'] = value,
+            value: entry?['title'],
+            required: true,
+          ),
+          field(
+            'Content',
+            (value) => values['content'] = value,
+            value: entry?['content'],
+            required: true,
+            lines: 10,
+            keyboard: TextInputType.multiline,
+          ),
+        ],
+      ),
+      save: () async {
+        await api.request(
+          id == null ? '/page/wiki' : '/page/wiki/$id',
+          method: id == null ? 'POST' : 'PUT',
+          body: values,
+        );
+      },
+    ),
+  );
+}
+
+class _WikiArticle extends StatefulWidget {
+  const _WikiArticle({
+    required this.api,
+    required this.id,
+    required this.style,
+  });
+
+  final Api api;
+  final int id;
+  final PersonalTemplateStyle style;
+
+  @override
+  State<_WikiArticle> createState() => _WikiArticleState();
+}
+
+class _WikiArticleState extends State<_WikiArticle> {
+  late Future<Json> _data = _load();
+  bool _deleting = false;
+
+  String get _path => '/page/wiki/${widget.id}';
+
+  Future<Json> _load() => widget.api.object(_path);
+
+  void _reload() => setState(() {
+    _data = _load();
+  });
+
+  Future<void> _delete() async {
+    if (_deleting ||
+        !await confirm(context, 'Delete this wiki entry?') ||
+        !mounted) {
+      return;
+    }
+    setState(() => _deleting = true);
+    try {
+      await widget.api.request(_path, method: 'DELETE');
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      notice(context, error);
+      setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Wiki entry')),
+    body: LoadView<Json>(
+      future: _data,
+      retry: _reload,
+      builder: (response) {
+        final entry = response['data'] as Json;
+        return ScreenList(
+          children: [
+            Text(
+              textValue(entry['title']),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: widget.style.foreground,
+                fontFamily: widget.style.headingFamily,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SelectableText(textValue(entry['content'])),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: _deleting
+                      ? null
+                      : () async {
+                          final saved = await _editEntry(
+                            context,
+                            widget.api,
+                            entry,
+                          );
+                          if (mounted && saved) _reload();
+                        },
+                  child: const Text('Edit entry'),
+                ),
+                TextButton(
+                  onPressed: _deleting ? null : _delete,
+                  child: const Text('Delete entry'),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}

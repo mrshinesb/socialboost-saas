@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PersonalTemplateController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PortfolioDesignController;
 use App\Http\Controllers\ProfileVisitController;
@@ -16,8 +17,13 @@ use App\Http\Controllers\RegionController;
 use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\TemplateImportController;
+use App\Http\Controllers\VisitingCardController;
+use App\Http\Controllers\WikiController;
+use App\Http\Controllers\WikiPageController;
+use App\Http\Middleware\RequirePersonalCustomer;
 use App\Http\Middleware\RequireVerifiedCustomer;
 use App\Models\User;
+use App\Support\PersonalPageTemplates;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
@@ -48,7 +54,23 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
+    Route::prefix('dashboard')->middleware(RequirePersonalCustomer::class)->group(function () {
+        Route::get('/visiting-card', [VisitingCardController::class, 'manage'])->name('visiting-card.manage');
+        Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
+        Route::get('/wiki', [WikiPageController::class, 'manage'])->name('wiki.manage');
+        Route::prefix('wiki')->name('wiki.')->controller(WikiController::class)->group(function () {
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{entry}/edit', 'edit')->whereNumber('entry')->name('edit');
+            Route::put('/{entry}', 'update')->whereNumber('entry')->name('update');
+            Route::delete('/{entry}', 'destroy')->whereNumber('entry')->name('destroy');
+            Route::put('/visibility', 'visibility')->name('visibility');
+        });
+    });
     Route::put('/dashboard/preferences', [RegionController::class, 'preferences'])->name('preferences');
+    Route::put('/dashboard/personal-templates/{kind}', [PersonalTemplateController::class, 'update'])
+        ->whereIn('kind', array_keys(PersonalPageTemplates::OPTIONS))
+        ->middleware(RequirePersonalCustomer::class)->name('personal-templates.update');
     Route::get('/dashboard/profile/views', [ProfileVisitController::class, 'index'])->name('profile.views');
     Route::put('/dashboard/profile/views/privacy', [ProfileVisitController::class, 'privacy'])->name('profile.views.privacy');
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {
@@ -148,9 +170,13 @@ Route::get('/templates/paper', [PortfolioDesignController::class, 'sample'])->na
 Route::get('/paper-images/{template}/{pageId}/{slot}', [PortfolioDesignController::class, 'photo'])->whereNumber('pageId')->name('paper.photo');
 Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
 Route::get('/p/{page:public_id}', [PageController::class, 'legacy'])->name('page.legacy');
+Route::get('/p/{page:public_id}/card', [VisitingCardController::class, 'legacy'])->name('page.legacy-card');
 Route::get('/p/{page:public_id}/preview', [PageController::class, 'ownerPreview'])->middleware('signed')->name('page.owner-preview');
 Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');
 Route::get('/media/{item}', [PageController::class, 'photo'])->name('items.photo');
 
-Route::get('/{username}', [PageController::class, 'show'])
-    ->where('username', '[A-Za-z0-9_]{3,32}')->name('page.show');
+Route::prefix('{username}')->where(['username' => '[A-Za-z0-9_]{3,32}'])->name('page.')->group(function () {
+    Route::get('/', [PageController::class, 'show'])->name('show');
+    Route::get('/visitingcard', [VisitingCardController::class, 'show'])->name('visiting-card');
+    Route::get('/wiki', [WikiPageController::class, 'show'])->name('wiki');
+});

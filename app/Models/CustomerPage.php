@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PersonalPageTemplates;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Illuminate\Database\Eloquent\Model;
@@ -43,9 +44,9 @@ class CustomerPage extends Model
         return $this->published && $this->user->isActive() && $this->category === $this->user->category && ! $this->user->isAdmin();
     }
 
-    public function qrResponse()
+    public function qrResponse(?string $url = null)
     {
-        $png = (new Writer(new GDLibRenderer(900)))->writeString($this->publicUrl());
+        $png = (new Writer(new GDLibRenderer(900)))->writeString($url ?? $this->publicUrl());
 
         return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
@@ -55,5 +56,37 @@ class CustomerPage extends Model
         return $this->user->hasPublicUsername()
             ? route('page.show', ['username' => $this->user->username])
             : route('page.legacy', $this->public_id);
+    }
+
+    public function visitingCardUrl(): string
+    {
+        return $this->user->hasPublicUsername()
+            ? route('page.visiting-card', ['username' => $this->user->username])
+            : route('page.legacy-card', ['page' => $this->public_id]);
+    }
+
+    public function wikiUrl(): string
+    {
+        return route('page.wiki', ['username' => $this->user->username]);
+    }
+
+    public function wikiTitle(): string
+    {
+        return $this->user->hasPublicUsername()
+            ? __(':username Wiki', ['username' => $this->user->username])
+            : __('Wiki');
+    }
+
+    public static function personalTemplateColumn(string $kind): string
+    {
+        return str_replace('-', '_', $kind).'_template';
+    }
+
+    public function personalTemplate(string $kind): string
+    {
+        $options = PersonalPageTemplates::OPTIONS[$kind];
+        $selected = $this->{self::personalTemplateColumn($kind)};
+
+        return array_key_exists($selected ?? '', $options) ? $selected : array_key_first($options);
     }
 }

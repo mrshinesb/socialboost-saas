@@ -11,13 +11,13 @@ class Overview extends StatefulWidget {
     required this.email,
     required this.workspace,
     required this.openPage,
-    required this.openDrafts,
+    required this.openPublicView,
   });
   final Api api;
   final String email;
   final Json? workspace;
   final VoidCallback openPage;
-  final VoidCallback openDrafts;
+  final VoidCallback openPublicView;
 
   @override
   State<Overview> createState() => _OverviewState();
@@ -95,15 +95,15 @@ class _OverviewState extends State<Overview> {
               onTap: widget.openPage,
             ),
           ),
-          if (workspace != null) ...[
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.edit_note),
-                title: const Text('Open drafts'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: widget.openDrafts,
-              ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.public),
+              title: const Text('Preview public pages'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: widget.openPublicView,
             ),
+          ),
+          if (workspace != null) ...[
             Card(
               child: ListTile(
                 leading: const Icon(Icons.hub_outlined),
@@ -185,6 +185,7 @@ class Records extends StatefulWidget {
     required this.empty,
     required this.tile,
     this.create,
+    this.header,
     this.addLabel = 'Add',
   });
   final Api api;
@@ -193,6 +194,7 @@ class Records extends StatefulWidget {
   final String empty;
   final Widget Function(Json record, Future<void> Function() refresh) tile;
   final Future<bool> Function()? create;
+  final Widget? header;
   final String addLabel;
 
   @override
@@ -238,7 +240,7 @@ class _RecordsState extends State<Records> {
       return ScreenList(
         refresh: _refresh,
         children: [
-          Heading(widget.title),
+          widget.header ?? Heading(widget.title),
           if (widget.create != null) ...[
             FilledButton.icon(
               onPressed: () async {
@@ -287,110 +289,4 @@ class _RecordsState extends State<Records> {
       );
     },
   );
-}
-
-class Drafts extends StatelessWidget {
-  const Drafts({super.key, required this.api, required this.workspace});
-  final Api api;
-  final Json? workspace;
-
-  Future<bool> _edit(BuildContext context, String path, [Json? draft]) {
-    final data = <String, dynamic>{};
-    return edit(
-      context,
-      Editor(
-        title: draft == null ? 'New draft' : 'Edit draft',
-        content: Column(
-          children: [
-            field('Title', (v) => data['title'] = v, value: draft?['title']),
-            field(
-              'Caption',
-              (v) => data['caption'] = v,
-              value: draft?['caption'],
-              required: true,
-              lines: 6,
-            ),
-          ],
-        ),
-        save: () async {
-          await api.request(
-            draft == null ? path : "$path/${draft['id']}",
-            method: draft == null ? 'POST' : 'PUT',
-            body: data,
-          );
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = workspace;
-    if (selected == null) {
-      return const Center(child: Text('There are no active workspaces.'));
-    }
-    final path = '/workspaces/${selected['id']}/drafts';
-    final role = selected['pivot']?['role'];
-    final canWrite = role == 'owner' || role == 'admin';
-    return Records(
-      api: api,
-      path: path,
-      title: 'Drafts',
-      empty: 'No drafts in this workspace.',
-      addLabel: 'New draft',
-      create: canWrite ? () => _edit(context, path) : null,
-      tile: (draft, refresh) => ListTile(
-        leading: const Icon(Icons.notes_rounded),
-        title: Text(
-          textValue(draft['title']).isEmpty
-              ? 'Untitled draft'
-              : textValue(draft['title']),
-        ),
-        subtitle: Text(
-          textValue(draft['caption']),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        onTap: () async {
-          if (canWrite) {
-            if (await _edit(context, path, draft)) await refresh();
-          } else {
-            await showDialog<void>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text(draft['title'] as String? ?? 'Draft'),
-                content: SingleChildScrollView(
-                  child: SelectableText(textValue(draft['caption'])),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            );
-          }
-        },
-        trailing: canWrite
-            ? IconButton(
-                tooltip: 'Delete draft',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
-                  if (!await confirm(context, 'Delete this draft?') ||
-                      !context.mounted) {
-                    return;
-                  }
-                  try {
-                    await api.request("$path/${draft['id']}", method: 'DELETE');
-                    if (context.mounted) await refresh();
-                  } catch (error) {
-                    if (context.mounted) notice(context, error);
-                  }
-                },
-              )
-            : null,
-      ),
-    );
-  }
 }

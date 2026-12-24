@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'ui.dart';
-import 'web_page.dart';
 
 class Settings extends StatelessWidget {
   const Settings({
@@ -49,14 +48,6 @@ class Settings extends StatelessWidget {
           onTap: () => _preferences(context),
         ),
       ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.admin_panel_settings_outlined),
-          title: const Text('Admin sign-in'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => openAdminLogin(context, api),
-        ),
-      ),
       const SizedBox(height: 18),
       OutlinedButton.icon(
         icon: const Icon(Icons.logout),
@@ -86,6 +77,7 @@ class Settings extends StatelessWidget {
       };
       Widget select(String key, String label, Json values) =>
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: data[key] as String? ?? '',
             decoration: InputDecoration(labelText: label),
             items: [
@@ -462,6 +454,7 @@ class _TemplatesState extends State<Templates> {
                       : 1,
                 ),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: textValue(settings['font']),
                 decoration: const InputDecoration(labelText: 'Font'),
                 items: const [

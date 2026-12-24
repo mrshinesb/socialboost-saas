@@ -35,6 +35,7 @@ Choose Personal or Café and select a plan at [registration](http://127.0.0.1:80
 - Pages start private. Publish in the profile editor to share the page and its current items. Switching categories hides the old page and keeps its content for later.
 - Published portfolios and shops use `/username`. Existing `/p/{public_id}` links redirect while the original page is visible.
 - My QR downloads a PNG for the current page. Generate it on the deployed site before printing. Localhost links only work on the host computer.
+- Personal dashboards include **Visiting Card** and **Username Wiki** beside Portfolio. Preview the card, choose its template, and download a QR code once the portfolio is published. Create and edit wiki entries, choose a template, and publish the wiki when it is ready to share. The web dashboard and mobile app use the same content and settings.
 
 ### Profile views
 
@@ -144,7 +145,12 @@ Paths below are relative to `/api/v1`.
 | Method | Path | Request and response |
 |---|---|---|
 | GET, PUT | `/preferences` | Reads supported and default language and currency values. To update, send both `language` and `currency`. Use `null` to restore the site default |
-| GET, PUT | `/page` | Reads or updates the current category's page. Send `display_name` and the desired `published` boolean. Optional fields are `headline`, `bio`, `location`, `website` and `public_language`. The response includes the public share link, private media URLs and a temporary `owner_preview_url` for published pages |
+| GET, PUT | `/page` | Reads or updates the current category's page. Send `display_name` and the desired `published` boolean. Optional fields are `headline`, `bio`, `location`, `website` and `public_language`. The response includes the public share link, private media URLs, a temporary `owner_preview_url` for published pages, and the username-based `wiki_title` for Personal pages |
+| GET | `/page/visiting-card/qr.png` | Returns a PNG QR code for `/{username}/visitingcard` for a published Personal profile. The link is returned as `visiting_card_url` on `/page` |
+| GET, PUT | `/page/personal-templates`, `/page/personal-templates/{kind}` | Lists Personal template options and selections. To save a selection, send `template` for kind `visiting-card` or `wiki` |
+| GET, POST | `/page/wiki` | Lists the owner's paginated wiki entries with excerpts or creates an entry with `title` and `content` |
+| GET, PUT, DELETE | `/page/wiki/{entry}` | Reads, edits or deletes a wiki entry belonging to the signed-in Personal account |
+| PUT | `/page/wiki/visibility` | Send a boolean `published` to publish or make the wiki private. Publishing makes all entries visible at `/{username}/wiki` |
 | GET | `/page/views` | Returns 30-day totals in `summary`, named visits in `data`, the current `share_visits` setting and `has_more` for pagination |
 | PUT | `/page/views/privacy` | Send a boolean `share_visits` to change whether visits disclose your name and username. Turning sharing off anonymizes prior visits |
 | PUT | `/page/category` | Send `category` as `personal` or `cafe`. Switching keeps the previous category's content and unpublishes its page |

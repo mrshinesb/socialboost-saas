@@ -7,15 +7,20 @@ use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PersonalTemplateController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PortfolioDesignController;
 use App\Http\Controllers\ProfileVisitController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\TemplateController;
+use App\Http\Controllers\VisitingCardController;
+use App\Http\Controllers\WikiController;
 use App\Http\Middleware\ApplyRegion;
+use App\Http\Middleware\RequirePersonalCustomer;
 use App\Http\Middleware\RequireVerifiedCustomer;
 use App\Http\Resources\SubscriptionPlanResource;
 use App\Models\SubscriptionPlan;
+use App\Support\PersonalPageTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +63,20 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/preferences', [RegionController::class, 'preferences'])->name('preferences.update');
         Route::get('/page/views', [ProfileVisitController::class, 'index'])->name('page.views');
         Route::put('/page/views/privacy', [ProfileVisitController::class, 'privacy'])->name('page.views.privacy');
+        Route::prefix('page')->name('page.')->middleware(RequirePersonalCustomer::class)->group(function () {
+            Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
+            Route::get('/personal-templates', [PersonalTemplateController::class, 'index'])->name('personal-templates.index');
+            Route::put('/personal-templates/{kind}', [PersonalTemplateController::class, 'update'])
+                ->whereIn('kind', array_keys(PersonalPageTemplates::OPTIONS))->name('personal-templates.update');
+            Route::prefix('wiki')->name('wiki.')->controller(WikiController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::put('/visibility', 'visibility')->name('visibility');
+                Route::get('/{entry}', 'show')->whereNumber('entry')->name('show');
+                Route::put('/{entry}', 'update')->whereNumber('entry')->name('update');
+                Route::delete('/{entry}', 'destroy')->whereNumber('entry')->name('destroy');
+            });
+        });
 
         Route::prefix('page')->name('page.')->controller(PageController::class)->group(function () {
             Route::get('/', 'profile')->name('show');

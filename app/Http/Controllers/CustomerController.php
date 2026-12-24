@@ -85,7 +85,19 @@ class CustomerController extends Controller
         $request->session()->forget('signup_identity');
         $request->session()->regenerate();
 
-        return to_route($request->user()->needsVerification() ? 'verification.notice' : ($request->user()->isAdmin() ? 'admin.dashboard' : 'dashboard'));
+        $user = $request->user();
+        if ($user->needsVerification()) {
+            return to_route('verification.notice');
+        }
+        if ($user->isAdmin()) {
+            return to_route('admin.dashboard');
+        }
+        if ($user->category === 'personal' && $user->hasPublicUsername()
+            && $request->session()->get('url.intended') === route('page.wiki', ['username' => $user->username])) {
+            return redirect()->intended();
+        }
+
+        return to_route('dashboard');
     }
 
     public function logout(Request $request)

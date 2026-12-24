@@ -4,18 +4,33 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'api.dart';
 import 'ui.dart';
 
-Future<void> openAdminLogin(BuildContext context, Api api) => openWebPage(
-  context,
-  api,
-  api.base.resolve('/admin/login'),
-  'Admin sign-in',
-);
-
 bool isSitePage(Uri uri, Uri site) =>
     uri.hasAuthority &&
     uri.userInfo.isEmpty &&
     (uri.scheme == 'https' || uri.scheme == 'http') &&
-    uri.origin == site.origin;
+    uri.origin == site.origin &&
+    uri.pathSegments.firstOrNull?.toLowerCase() != 'admin';
+
+Future<void> openPortfolioPreview(
+  BuildContext context,
+  Api api, {
+  String title = 'Public page',
+}) async {
+  try {
+    final response = await api.object('/page');
+    final page = response['data'] as Json;
+    if (!context.mounted) return;
+    final preview = page['owner_preview_url'] as String?;
+    if (preview == null) {
+      notice(context, 'Publish your page to open it here.');
+      return;
+    }
+
+    await openWebPage(context, api, Uri.tryParse(preview), title);
+  } catch (error) {
+    if (context.mounted) notice(context, error);
+  }
+}
 
 Future<void> openWebPage(
   BuildContext context,
@@ -24,7 +39,7 @@ Future<void> openWebPage(
   String title,
 ) async {
   if (uri == null || !isSitePage(uri, api.base)) {
-    notice(context, 'This link is outside your CloudFolio site.');
+    notice(context, 'This page is unavailable in the app.');
     return;
   }
   await Navigator.push<void>(
@@ -72,7 +87,7 @@ class _WebPageState extends State<_WebPage> {
               return NavigationDecision.navigate;
             }
             if (request.isMainFrame && mounted) {
-              notice(context, 'This link is outside your CloudFolio site.');
+              notice(context, 'This page is unavailable in the app.');
             }
             return NavigationDecision.prevent;
           },
@@ -103,7 +118,6 @@ class _WebPageState extends State<_WebPage> {
           },
         ),
       );
-      // The WebView uses the website's cookies for admin sign-in.
       await _controller.loadRequest(widget.uri);
     } catch (_) {
       if (mounted) setState(() => _failed = true);

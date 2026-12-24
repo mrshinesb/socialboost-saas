@@ -27,17 +27,19 @@ The development build defaults to `http://10.0.2.2:8000/api/v1` on the Android e
 flutter run --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
 ```
 
-Release builds require an HTTPS API URL. Use your own app signing configuration for distribution.
+Release builds require an HTTPS API URL.
 
 ## App workflows
 
 - Create an account with a CAPTCHA, verify email, sign in, and request password or username recovery. Password reset links open the web reset form.
-- View workspace activity and connected account metadata. Switch workspaces and create, edit, or delete drafts when your role permits.
-- Edit and publish a portfolio or café menu. Manage items, add photos or profile video, and display or copy the public QR link.
+- View workspace activity and connected account metadata. Switch between active workspaces from Overview.
+- Edit and publish a portfolio or café menu. Manage items, add photos, and display or copy the public QR link.
+- Personal accounts see **Visiting Card** and **Username Wiki** below Portfolio in the **Page** tab. **Change template** saves the design in the app and on the web. The visiting card can be shared at `/{username}/visitingcard` once the portfolio is published.
+- **Public View** provides preview, copy, and edit actions for each available page. The wiki starts private. **Publish wiki** makes all current and future entries visible at `/{username}/wiki`. The owner can edit entries from that view and make the wiki private again.
 - See 30 days of profile views and manage visit sharing under **Page → Profile views**.
 - Apply templates, request paid designs, edit Paper text and typography, compare plans, and request subscription changes.
 
-Use **Open page** to view your published page inside the app. **Admin sign-in** opens the site's admin console in the app and uses your web admin credentials. Rendered template previews, the complete Paper design editor, and Google/Facebook sign-in are available in the web interface.
+Use **Open page** to view your published page inside the app. The admin console, rendered template previews, the complete Paper design editor, and Google/Facebook sign-in are available in the web interface.
 
 ## Checks
 
@@ -45,5 +47,45 @@ Use **Open page** to view your published page inside the app. **Admin sign-in** 
 flutter analyze
 flutter test
 ```
+
+The Flutter layout tests cover registration and the main customer screens at small-phone, large-phone, and tablet sizes with enlarged text.
+
+## Store releases
+
+Deploy Laravel on your production HTTPS origin, run the database migrations, configure mail delivery, and verify registration, recovery, publishing, and public links on real devices against that origin. Provide reviewer credentials for a verified demo account with representative content.
+
+### Google Play
+
+Use the Google Play upload key registered for `com.cloudfolio.sbglobal.uk`. Create the ignored local file `mobile/android/key.properties` with these entries, and keep the keystore and passwords outside version control.
+
+```properties
+storeFile=/path/to/upload-keystore.jks
+storePassword=YOUR_STORE_PASSWORD
+keyAlias=YOUR_UPLOAD_KEY_ALIAS
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+From `mobile/`, build the signed AAB. Increment the build number for any version already submitted.
+
+```sh
+flutter build appbundle --release --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
+```
+
+The bundle is written to `build/app/outputs/bundle/release/app-release.aab`. A build without `key.properties` produces an unsigned bundle for inspection. Confirm the signature before uploading. The current Android build targets API 36 and uses 16 KB-aligned native libraries. [Target API requirements](https://developer.android.com/google/play/requirements/target-sdk) · [16 KB page size support](https://developer.android.com/guide/practices/page-sizes)
+
+### App Store
+
+Use Xcode 26 or later with the iOS 26 SDK or newer. Open `ios/Runner.xcworkspace`, assign the Apple Developer team under **Signing & Capabilities**, and confirm that the App Store Connect record uses `com.cloudfolio.sbglobal.uk`. Test on iPhone and iPad before building.
+
+```sh
+flutter build ipa --release --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
+```
+
+Validate the signed archive in Xcode Organizer before upload. [Apple SDK requirements](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a/)
+
+### Remaining submission requirements
+
+- Implement account deletion in the app and provide a public web deletion request path. Publish an accurate privacy policy linked in the app and in both store listings, then complete the Data safety and App Privacy disclosures. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) · [Apple account deletion](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)
+- Review reporting and moderation for public pages, wikis, and uploads. Decide how paid plans and templates will be offered in store builds before making digital purchases available. [Google Play developer policies](https://support.google.com/googleplay/android-developer/answer/18977446) · [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 See the [Flutter API guide](../README.md#flutter-api) for endpoint details.
