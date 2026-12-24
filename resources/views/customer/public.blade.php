@@ -4,7 +4,7 @@
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ isset($preview) && !$page->exists ? $preview->name : $page->display_name }} · SocialBoost</title>
+    <title>{{ isset($preview) && !$page->exists ? $preview->name : $page->display_name }} · CloudFolio</title>
     @php($design = $preview ?? $page->template ?? \App\Models\PageTemplate::where('category',$page->category)->where('is_default',true)->first())
     @if($design?->layout === 'paper')
         <link rel="stylesheet" href="{{ asset('folio/paper.css') }}">
@@ -19,7 +19,9 @@
 <body class="design theme-{{ $design?->layout ?? 'classic' }} palette-{{ $design?->palette ?? 'iris' }}">
 @if(isset($preview))
     <div class="preview-strip">
+        @if($back)
         <a href="{{ $back }}">{{ isset($draft) ? __('Back to editor') : (auth()->check() ? __('← Templates') : __('Create account →')) }}</a>
+        @endif
         @if($canEditPaper ?? false)
             <div class="paper-tabs"><a href="{{ route('templates.paper.edit', [$preview,'visual'=>1]) }}">{{ __('Edit') }}</a><b aria-current="page">{{ __('Preview') }}</b></div>
         @endif

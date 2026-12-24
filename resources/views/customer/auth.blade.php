@@ -98,7 +98,7 @@
                 <label for="captcha">{{ __('Enter the six digits in the image') }}</label>
                 <div class="captcha-row">
                     <img width="204" height="62" id="captcha-image" alt="Six-digit CAPTCHA" src="{{ $captcha['image'] }}">
-                    <button class="secondary" id="new-captcha" data-error="{{ __('Could not refresh the code. Try again in a minute.') }}"  type="button" data-url="{{ route('captcha') }}">{{ __('New code') }}</button>
+                    <button class="secondary" id="new-captcha" data-error="{{ __('Could not refresh the code. Try again in a minute.') }}"  type="button" data-url="{{ route('api.v1.auth.captcha') }}">{{ __('New code') }}</button>
                 </div>
                 <input type="hidden" id="captcha-id" name="captcha_id" value="{{ $captcha['captcha_id'] }}">
                 <input id="captcha" name="captcha" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
@@ -113,7 +113,7 @@
         @unless($register)
             <div class="recovery-links"><a href="{{ route('password.request') }}">{{ __('Forgot password?') }}</a><a href="{{ route('username.request') }}">{{ __('Forgot username?') }}</a></div>
         @endunless
-        <p class="switch">{{ $register ? __('Already have an account?') : __('New to SocialBoost?') }}
+        <p class="switch">{{ $register ? __('Already have an account?') : __('New to CloudFolio?') }}
             <a href="{{ route($register ? 'login' : 'register') }}">{{ $register ? __('Sign in') : __('Create an account') }}</a>
         </p>
     </section>

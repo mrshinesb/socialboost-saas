@@ -7,9 +7,11 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PromoController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DraftController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PortfolioDesignController;
+use App\Http\Controllers\ProfileVisitController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\TemplateController;
@@ -47,6 +49,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
     Route::put('/dashboard/preferences', [RegionController::class, 'preferences'])->name('preferences');
+    Route::get('/dashboard/profile/views', [ProfileVisitController::class, 'index'])->name('profile.views');
+    Route::put('/dashboard/profile/views/privacy', [ProfileVisitController::class, 'privacy'])->name('profile.views.privacy');
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {
         Route::get('/{template}/paper', [PortfolioDesignController::class, 'edit'])->name('paper.edit');
         Route::put('/{template}/paper', [PortfolioDesignController::class, 'save'])->name('paper.save');
@@ -72,7 +76,7 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
         Route::put('/dashboard/items/{id}', 'save')->whereNumber('id')->name('items.update');
         Route::delete('/dashboard/items/{id}', 'remove')->whereNumber('id')->name('items.destroy');
     });
-    Route::post('/workspaces/{workspace}/drafts', [CustomerController::class, 'storeDraft'])
+    Route::post('/workspaces/{workspace}/drafts', [DraftController::class, 'store'])
         ->whereNumber('workspace')->name('drafts.store');
 });
 
@@ -144,6 +148,7 @@ Route::get('/templates/paper', [PortfolioDesignController::class, 'sample'])->na
 Route::get('/paper-images/{template}/{pageId}/{slot}', [PortfolioDesignController::class, 'photo'])->whereNumber('pageId')->name('paper.photo');
 Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
 Route::get('/p/{page:public_id}', [PageController::class, 'legacy'])->name('page.legacy');
+Route::get('/p/{page:public_id}/preview', [PageController::class, 'ownerPreview'])->middleware('signed')->name('page.owner-preview');
 Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');
 Route::get('/media/{item}', [PageController::class, 'photo'])->name('items.photo');
 

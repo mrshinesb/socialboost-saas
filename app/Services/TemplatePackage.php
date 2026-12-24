@@ -246,7 +246,7 @@ class TemplatePackage
                 $this->populate($xpath, $clone, $fields + [
                     '{{item.title}}' => $item->title, '{{item.description}}' => $item->description ?? '',
                     '{{item.price}}' => $item->price === null ? '' : $item->formattedPrice(),
-                    '{{item.image}}' => $item->image ? route('items.photo', $item) : '',
+                    '{{item.image}}' => $item->image ? route(request()->routeIs('api.v1.*') ? 'api.v1.page.items.photo' : 'items.photo', $item) : '',
                     '{{item.url}}' => $item->url ?? '',
                 ]);
             }

@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ListRequest;
+use App\Http\Resources\CustomerPageResource;
+use App\Http\Resources\PageItemResource;
 use App\Models\CustomerPage;
 use App\Models\PageItem;
 use App\Models\User;
 use App\Services\ProfileVideo;
+use App\Services\RecordProfileVisit;
 use App\Services\Region;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +40,35 @@ class PageController extends Controller
 
     public function profile(Request $request)
     {
-        return view('customer.profile', ['page' => $this->page($request)]);
+        $page = $this->page($request);
+
+        return $request->routeIs('api.v1.*')
+            ? new CustomerPageResource($page)
+            : view('customer.profile', compact('page'));
+    }
+
+    public function items(ListRequest $request)
+    {
+        return PageItemResource::collection($this->page($request)->items()->paginate($request->pageSize())->withQueryString());
+    }
+
+    public function item(Request $request, int $id)
+    {
+        return new PageItemResource($this->page($request)->items()->findOrFail($id));
+    }
+
+    public function itemPhoto(Request $request, int $id)
+    {
+        $page = $this->page($request);
+        $item = $page->items()->findOrFail($id);
+        $item->setRelation('page', $page);
+
+        return $this->photo($request, $item);
+    }
+
+    public function profileVideo(Request $request)
+    {
+        return $this->video($request, $this->page($request));
     }
 
     public function update(Request $request)
@@ -54,6 +86,10 @@ class PageController extends Controller
         $data['published'] = $request->boolean('published');
         $page->update($data);
 
+        if ($request->routeIs('api.v1.*')) {
+            return new CustomerPageResource($page->refresh());
+        }
+
         return to_route('dashboard')->with('saved', 'Profile saved.');
     }
 
@@ -70,7 +106,9 @@ class PageController extends Controller
             throw $error;
         }
 
-        return to_route('profile')->with('saved', 'Profile video saved.');
+        return $request->routeIs('api.v1.*')
+            ? new CustomerPageResource($page->refresh())
+            : to_route('profile')->with('saved', 'Profile video saved.');
     }
 
     public function removeVideo(Request $request)
@@ -78,7 +116,9 @@ class PageController extends Controller
         $page = $this->page($request);
         $this->replaceVideo($page, null);
 
-        return to_route('profile')->with('saved', 'Profile video removed.');
+        return $request->routeIs('api.v1.*')
+            ? response()->noContent()
+            : to_route('profile')->with('saved', 'Profile video removed.');
     }
 
     private function replaceVideo(CustomerPage $page, ?string $path): void
@@ -114,13 +154,19 @@ class PageController extends Controller
         $data = $request->validate(['category' => ['required', 'in:personal,cafe']]);
         $request->user()->switchCategory($data['category']);
 
+        if ($request->routeIs('api.v1.*')) {
+            return new CustomerPageResource($this->page($request));
+        }
+
         return to_route('dashboard');
     }
 
     public function save(Request $request, ?int $id = null)
     {
         $page = $this->page($request);
-        $item = $id === null ? $page->items()->make() : $page->items()->findOrFail($id);
+        if ($id !== null) {
+            $page->items()->findOrFail($id, ['id']);
+        }
         $data = $request->validate([
             'title' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:600'],
@@ -129,18 +175,14 @@ class PageController extends Controller
             'price' => [$page->cafe() ? 'required' : 'exclude', 'numeric', 'between:0,999999.99', 'decimal:0,2'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ]);
-        if ($page->cafe()) {
-            $data['currency'] ??= $item->currency ?? app(Region::class)->currency;
-        }
         unset($data['photo']);
-        $old = $item->image;
         if ($request->hasFile('photo')) {
             $data['image'] = $request->file('photo')->store('pages', 'local');
             abort_unless($data['image'], 500);
         }
         try {
-            DB::transaction(function () use ($item, $page, $request, $data) {
-                if (! $item->exists) {
+            [$item, $old] = DB::transaction(function () use ($id, $page, $request, $data) {
+                if ($id === null) {
                     $workspace = $request->user()->ownedWorkspaces()->oldest('id')->lockForUpdate()->first();
                     $limit = $workspace?->currentSubscription?->plan?->itemLimit();
                     if ($limit !== null && $page->items()->count() >= $limit) {
@@ -149,7 +191,14 @@ class PageController extends Controller
                         ]);
                     }
                 }
+                $item = $id === null ? $page->items()->make() : $page->items()->lockForUpdate()->findOrFail($id);
+                $old = $item->image;
+                if ($page->cafe()) {
+                    $data['currency'] ??= $item->currency ?? $request->user()->shop_currency ?? app(Region::class)->defaults->currency;
+                }
                 $item->fill($data)->save();
+
+                return [$item, $old];
             });
         } catch (\Throwable $error) {
             if (isset($data['image'])) {
@@ -161,26 +210,39 @@ class PageController extends Controller
             Storage::disk('local')->delete($old);
         }
 
+        if ($request->routeIs('api.v1.*')) {
+            return (new PageItemResource($item->refresh()))->response()->setStatusCode($id === null ? 201 : 200);
+        }
+
         return to_route('dashboard')->with('saved', $page->cafe() ? 'Menu item saved.' : 'Project saved.');
     }
 
     public function remove(Request $request, int $id)
     {
-        $item = $this->page($request)->items()->findOrFail($id);
-        $item->delete();
+        $page = $this->page($request);
+        $item = DB::transaction(function () use ($page, $id) {
+            $item = $page->items()->lockForUpdate()->findOrFail($id);
+            $item->delete();
+
+            return $item;
+        });
         if ($item->image) {
             Storage::disk('local')->delete($item->image);
         }
 
-        return to_route('dashboard')->with('saved', 'Item removed.');
+        return $request->routeIs('api.v1.*')
+            ? response()->noContent()
+            : to_route('dashboard')->with('saved', 'Item removed.');
     }
 
     public function photo(Request $request, PageItem $item)
     {
         $page = $item->page;
         abort_unless($item->image && ($page->visible() || ($request->user()?->isActive() && $request->user()->is($page->user))), 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($item->image), 404);
 
-        return Storage::disk('local')->response($item->image, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $disk->response($item->image, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function qr(Request $request)
@@ -193,7 +255,7 @@ class PageController extends Controller
         return $this->page($request)->qrResponse();
     }
 
-    public function show(string $username)
+    public function show(Request $request, string $username)
     {
         $user = User::where('username', strtolower($username))->firstOrFail();
         abort_unless($user->hasPublicUsername(), 404);
@@ -201,15 +263,24 @@ class PageController extends Controller
         $page = $user->pages()->where('category', $user->category)->firstOrFail();
         $page->setRelation('user', $user);
 
-        return $this->publicPage($page, $username);
+        return $this->publicPage($request, $page, $username);
     }
 
-    public function legacy(CustomerPage $page)
+    public function legacy(Request $request, CustomerPage $page)
     {
-        return $this->publicPage($page);
+        return $this->publicPage($request, $page);
     }
 
-    private function publicPage(CustomerPage $page, ?string $username = null)
+    public function ownerPreview(CustomerPage $page)
+    {
+        abort_unless($page->visible(), 404);
+        app(Region::class)->apply($page->user, $page->public_language);
+
+        return response()->view('customer.public', compact('page'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function publicPage(Request $request, CustomerPage $page, ?string $username = null)
     {
         abort_unless($page->visible(), 404);
 
@@ -218,6 +289,7 @@ class PageController extends Controller
         }
 
         app(Region::class)->apply($page->user, $page->public_language);
+        app(RecordProfileVisit::class)->handle($request, $page);
 
         return view('customer.public', compact('page'));
     }

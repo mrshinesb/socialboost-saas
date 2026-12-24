@@ -9,6 +9,21 @@ use Illuminate\Validation\Rule;
 
 class RegionController extends Controller
 {
+    public function show(Request $request, Region $region)
+    {
+        $user = $request->user();
+        abort_if($user->isAdmin(), 403);
+
+        return response()->json([
+            'language' => $user->language,
+            'currency' => $user->shop_currency,
+            'default_language' => $region->defaults->language,
+            'default_currency' => $region->defaults->currency,
+            'languages' => Region::LANGUAGES,
+            'currencies' => Region::SYMBOLS,
+        ]);
+    }
+
     public function defaults(Request $request)
     {
         $data = $request->validateWithBag('region', [
@@ -34,6 +49,8 @@ class RegionController extends Controller
         $user->shop_currency = $data['currency'];
         $user->save();
 
-        return to_route('profile')->with('saved', 'Preferences saved.');
+        return $request->routeIs('api.v1.*')
+            ? $this->show($request, app(Region::class))
+            : to_route('profile')->with('saved', 'Preferences saved.');
     }
 }

@@ -86,7 +86,7 @@
                     @endphp
                     <div class="study"><h3><span>{{ $case['title'] }}</span>@if($pageId && $page->cafe()) · {{ $item->formattedPrice() }}@endif</h3>
                     <div class="facts">
-                        @if($pageId && $item->image)<img loading="lazy" src="{{ route('items.photo',$item) }}" alt="{{ $case['title'] }}">@endif
+                        @if($pageId && $item->image)<img loading="lazy" src="{{ route(request()->routeIs('api.v1.*') ? 'api.v1.page.items.photo' : 'items.photo',$item) }}" alt="{{ $case['title'] }}">@endif
                         @foreach(['company'=>'Company','role'=>'Role','goal'=>'Goal','outcome'=>'Outcome'] as $field=>$label)
                             @if(filled($case[$field] ?? null))<div data-field="{{ $field }}"><h4>{{ $page->cafe() && $field==='outcome' ? __('Description') : __($label) }}</h4><p>{{ $case[$field] }}</p></div>@endif
                         @endforeach

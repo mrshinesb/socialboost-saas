@@ -23,8 +23,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(MessageSending::class, function (MessageSending $event) {
-            if (str_contains((string) $event->message->getHtmlBody(), 'cid:socialboost-logo')) {
-                $event->message->embedFromPath(app(Branding::class)->path(), 'socialboost-logo', 'image/png');
+            if (str_contains((string) $event->message->getHtmlBody(), 'cid:cloudfolio-logo')) {
+                $event->message->embedFromPath(app(Branding::class)->path(), 'cloudfolio-logo', 'image/png');
             }
         });
     }

@@ -26,7 +26,7 @@ class AuthController extends Controller
             'pending_subscription' => $workspace->pendingSubscription,
             'token' => $token,
             'token_type' => 'Bearer',
-        ], 201);
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     public function login(Request $request)
@@ -49,9 +49,18 @@ class AuthController extends Controller
 
         return response()->json([
             'user' => $user,
+            'verification_required' => $user->needsVerification(),
             'token' => $user->createToken($data['device_name'] ?? 'socialboost-mobile')->plainTextToken,
             'token_type' => 'Bearer',
-        ]);
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function status(Request $request)
+    {
+        return response()->json([
+            'user' => $request->user(),
+            'verification_required' => $request->user()->needsVerification(),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function logout(Request $request)

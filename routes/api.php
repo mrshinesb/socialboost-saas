@@ -4,29 +4,93 @@ use App\Http\Controllers\AccountAccessController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DraftController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\PlanController;
+use App\Http\Controllers\PortfolioDesignController;
+use App\Http\Controllers\ProfileVisitController;
+use App\Http\Controllers\RegionController;
+use App\Http\Controllers\TemplateController;
+use App\Http\Middleware\ApplyRegion;
 use App\Http\Middleware\RequireVerifiedCustomer;
+use App\Http\Resources\SubscriptionPlanResource;
 use App\Models\SubscriptionPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function () {
-    Route::get('/plans', fn () => SubscriptionPlan::available()->get(['id', 'name', 'price_minor', 'currency', 'billing_interval']));
-    Route::prefix('auth')->group(function () {
+Route::prefix('v1')->name('api.v1.')->group(function () {
+    Route::get('/plans', fn (Request $request) => SubscriptionPlanResource::collection(SubscriptionPlan::available()->get())->resolve($request))->name('plans.index');
+    Route::prefix('auth')->name('auth.')->group(function () {
         Route::get('/captcha', [AccountAccessController::class, 'captcha'])->middleware('throttle:30,1,captcha')->name('captcha');
-        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+        Route::post('/register', [AuthController::class, 'register'])->middleware([ApplyRegion::class, 'throttle:5,1'])->name('register');
+        Route::post('/register/promo', [CustomerController::class, 'previewPromo'])->middleware([ApplyRegion::class, 'throttle:10,1,register-promo'])->name('register.promo');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
+        Route::post('/forgot-password', [AccountAccessController::class, 'recover'])->middleware('throttle:5,1,recover')->name('forgot-password');
+        Route::post('/forgot-username', [AccountAccessController::class, 'recover'])->middleware('throttle:5,1,recover')->name('forgot-username');
+        Route::post('/reset-password', [AccountAccessController::class, 'reset'])->middleware('throttle:5,1,reset')->name('reset-password');
     });
 
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
-        Route::post('/auth/logout', [AuthController::class, 'logout']);
-        Route::post('/auth/verify', [AccountAccessController::class, 'verify'])->middleware('throttle:10,1,verify');
-        Route::post('/auth/verification-notification', [AccountAccessController::class, 'resend'])->middleware('throttle:3,10,resend');
+        Route::get('/auth/status', [AuthController::class, 'status'])->name('auth.status');
+        Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::post('/auth/verify', [AccountAccessController::class, 'verify'])->middleware('throttle:10,1,verify')->name('auth.verify');
+        Route::post('/auth/verification-notification', [AccountAccessController::class, 'resend'])->middleware([ApplyRegion::class, 'throttle:3,10,resend'])->name('auth.verification-notification');
     });
 
     Route::middleware(['auth:sanctum', 'active', RequireVerifiedCustomer::class])->group(function () {
-        Route::get('/me', fn (Request $request) => $request->user());
-        Route::get('/workspaces', [WorkspaceController::class, 'index']);
-        Route::get('/workspaces/{workspace}', [WorkspaceController::class, 'show']);
-        Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/me', fn (Request $request) => $request->user())->name('me');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
+        Route::prefix('workspaces/{workspace}')->whereNumber('workspace')->group(function () {
+            Route::get('/', [WorkspaceController::class, 'show'])->name('workspaces.show');
+            Route::get('/social-accounts', [WorkspaceController::class, 'socialAccounts'])->name('workspaces.social-accounts');
+            Route::controller(DraftController::class)->group(function () {
+                Route::get('/drafts', 'index')->name('workspaces.drafts.index');
+                Route::post('/drafts', 'store')->name('workspaces.drafts.store');
+                Route::get('/drafts/{draft}', 'show')->whereNumber('draft')->name('workspaces.drafts.show');
+                Route::put('/drafts/{draft}', 'update')->whereNumber('draft')->name('workspaces.drafts.update');
+                Route::delete('/drafts/{draft}', 'destroy')->whereNumber('draft')->name('workspaces.drafts.destroy');
+            });
+        });
+
+        Route::get('/preferences', [RegionController::class, 'show'])->name('preferences.show');
+        Route::put('/preferences', [RegionController::class, 'preferences'])->name('preferences.update');
+        Route::get('/page/views', [ProfileVisitController::class, 'index'])->name('page.views');
+        Route::put('/page/views/privacy', [ProfileVisitController::class, 'privacy'])->name('page.views.privacy');
+
+        Route::prefix('page')->name('page.')->controller(PageController::class)->group(function () {
+            Route::get('/', 'profile')->name('show');
+            Route::put('/', 'update')->name('update');
+            Route::put('/category', 'category')->name('category');
+            Route::get('/qr.png', 'image')->name('qr');
+            Route::get('/video', 'profileVideo')->name('video.show');
+            Route::post('/video', 'uploadVideo')->middleware('throttle:10,1,profile-video')->name('video.store');
+            Route::delete('/video', 'removeVideo')->name('video.destroy');
+            Route::get('/items', 'items')->name('items.index');
+            Route::post('/items', 'save')->name('items.store');
+            Route::get('/items/{id}', 'item')->whereNumber('id')->name('items.show');
+            Route::put('/items/{id}', 'save')->whereNumber('id')->name('items.update');
+            Route::delete('/items/{id}', 'remove')->whereNumber('id')->name('items.destroy');
+            Route::get('/items/{id}/photo', 'itemPhoto')->whereNumber('id')->name('items.photo');
+        });
+
+        Route::prefix('templates')->name('templates.')->group(function () {
+            Route::get('/', [TemplateController::class, 'catalog'])->name('index');
+            Route::get('/{template}/preview', [TemplateController::class, 'preview'])->whereNumber('template')->name('preview');
+            Route::post('/{template}', [TemplateController::class, 'select'])->whereNumber('template')->middleware('throttle:20,1,template')->name('select');
+            Route::delete('/orders/{order}', [TemplateController::class, 'withdraw'])->whereNumber('order')->name('withdraw');
+            Route::get('/{template}/paper', [PortfolioDesignController::class, 'edit'])->whereNumber('template')->name('paper.show');
+            Route::put('/{template}/paper', [PortfolioDesignController::class, 'save'])->whereNumber('template')->middleware('throttle:20,1,paper-save')->name('paper.update');
+            Route::get('/{template}/paper/photos/{pageId}/{slot}', [PortfolioDesignController::class, 'photo'])
+                ->whereNumber(['template', 'pageId'])->name('paper.photo');
+        });
+
+        Route::prefix('subscription')->name('subscription.')->controller(PlanController::class)->group(function () {
+            Route::get('/', 'subscription')->name('show');
+            Route::post('/promo', 'previewPromo')->middleware('throttle:10,1,subscription-promo')->name('promo');
+            Route::post('/requests/{plan}', 'requestChange')->whereNumber('plan')->middleware('throttle:10,1,subscription-request')->name('request');
+            Route::delete('/requests/{subscription}', 'withdraw')->whereNumber('subscription')->name('withdraw');
+        });
     });
 });

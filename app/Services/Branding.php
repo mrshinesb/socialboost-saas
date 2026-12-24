@@ -18,7 +18,7 @@ class Branding
 
     public function path(): string
     {
-        return $this->customized() ? Storage::disk('local')->path(self::ICON) : public_path('socialboost.png');
+        return $this->customized() ? Storage::disk('local')->path(self::ICON) : public_path('cloudfolio-icon.png');
     }
 
     public function url(): string

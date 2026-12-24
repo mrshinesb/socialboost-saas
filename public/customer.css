@@ -51,6 +51,9 @@ label select{margin-top:6px;display:block;width:100%}
 .dashboard nav{margin-bottom:26px;border-bottom:1px solid #dedde7}
 .dashboard nav a{padding:10px 16px 14px;color:#686579;border-bottom:3px solid transparent}
 .dashboard nav a[aria-current]{color:var(--accent);border-color:currentColor}
+.profile-view-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+.profile-view-stats .card{margin:0}
+.profile-view-stats dd{margin:4px 0 0;font-size:1.75rem;font-weight:700}
 .dashboard a{color:var(--accent)}
 .hero{border-radius:24px;padding:35px 5%;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(112deg,var(--accent),#7160df);color:white;gap:20px}
 .cafe .hero{background:linear-gradient(112deg,#183f32,#327456)}

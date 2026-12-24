@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\CustomerPageResource;
 use App\Models\AuditLog;
 use App\Models\CustomerPage;
 use App\Models\PageItem;
@@ -18,6 +19,11 @@ use Illuminate\Validation\ValidationException;
 
 class TemplateController extends Controller
 {
+    private function orderData(?TemplateOrder $order): ?array
+    {
+        return $order?->only(['id', 'page_template_id', 'status', 'price_minor', 'created_at']);
+    }
+
     private function customer(Request $request)
     {
         abort_if($request->user()->isAdmin(), 403);
@@ -30,7 +36,27 @@ class TemplateController extends Controller
         $user = $this->customer($request);
         $page = $user->currentPage();
         $templates = PageTemplate::forCustomer($user)->with(['orders' => fn ($q) => $q
-            ->where('user_id', $user->id)->latest('id')])->orderBy('price_minor')->orderBy('id')->get();
+            ->where('user_id', $user->id)->latest('id')->limit(1)])->orderBy('price_minor')->orderBy('id')->get();
+
+        if ($request->routeIs('api.v1.*')) {
+            return response()->json([
+                'active_template_id' => $page->page_template_id,
+                'data' => $templates->map(function (PageTemplate $template) {
+                    $order = $template->orders->first();
+                    $unlocked = ! $template->price_minor || $order?->status === 'approved';
+
+                    return $template->only(['id', 'name', 'category', 'palette', 'price_minor']) + [
+                        'layout' => $template->package_id ? 'imported' : $template->layout,
+                        'available' => (bool) $template->available,
+                        'currency' => 'EUR',
+                        'can_apply' => $unlocked,
+                        'can_customize' => $unlocked && $template->layout === 'paper' && $template->category === 'personal',
+                        'order' => $this->orderData($order),
+                        'preview_url' => route('api.v1.templates.preview', $template),
+                    ];
+                }),
+            ]);
+        }
 
         return view('customer.templates', compact('templates', 'page'));
     }
@@ -40,37 +66,47 @@ class TemplateController extends Controller
         $user = $this->customer($request);
         $preview = PageTemplate::forCustomer($user)->findOrFail($template);
 
-        $canEditPaper = $preview->layout === 'paper' && (! $preview->price_minor || $preview->orders()
+        $api = $request->routeIs('api.v1.*');
+        $canEditPaper = ! $api && $preview->layout === 'paper' && (! $preview->price_minor || $preview->orders()
             ->where('user_id', $user->id)->where('status', 'approved')->exists());
         $page = $user->currentPage();
         app(Region::class)->apply($user, $page->public_language);
 
         return response()->view('customer.public', ['page' => $page, 'preview' => $preview,
-            'canEditPaper' => $canEditPaper, 'back' => route('templates.index')])->header('Cache-Control', 'private, no-store');
+            'canEditPaper' => $canEditPaper, 'back' => $api ? null : route('templates.index')])->header('Cache-Control', 'private, no-store');
     }
 
     public function select(Request $request, int $template)
     {
         $user = $this->customer($request);
         $data = $request->validate(['action' => ['required', 'in:apply,request'], 'price_minor' => ['required', 'integer', 'min:0']]);
-        $message = DB::transaction(function () use ($user, $template, $data) {
+        $result = DB::transaction(function () use ($user, $template, $data) {
             $design = PageTemplate::forCustomer($user)->lockForUpdate()->findOrFail($template);
             $order = $design->orders()->where('user_id', $user->id)->whereIn('status', ['pending', 'approved'])->first();
             if ($data['action'] === 'request') {
                 if ($order || ! $design->price_minor || $design->price_minor !== (int) $data['price_minor']) {
                     throw ValidationException::withMessages(['template' => 'The price or request status changed. Please check the catalog.']);
                 }
-                $design->orders()->create(['user_id' => $user->id, 'price_minor' => $design->price_minor, 'status' => 'pending']);
 
-                return 'Request submitted. You can apply the template after approval.';
+                return $design->orders()->create(['user_id' => $user->id, 'price_minor' => $design->price_minor, 'status' => 'pending']);
             }
             abort_if($design->price_minor && $order?->status !== 'approved', 403);
             $page = $user->currentPage();
             $page->template()->associate($design);
             $page->save();
 
-            return 'Template applied. Your content and QR link are unchanged.';
+            return $page;
         });
+
+        if ($request->routeIs('api.v1.*')) {
+            return $result instanceof TemplateOrder
+                ? response()->json(['data' => $this->orderData($result->refresh())], 201)
+                : new CustomerPageResource($result);
+        }
+
+        $message = $result instanceof TemplateOrder
+            ? 'Request submitted. You can apply the template after approval.'
+            : 'Template applied. Your content and QR link are unchanged.';
 
         return to_route('templates.index')->with('saved', $message);
     }
@@ -82,7 +118,9 @@ class TemplateController extends Controller
             ->update(['status' => 'withdrawn']);
         abort_unless($updated, 404);
 
-        return to_route('templates.index')->with('saved', 'Request withdrawn.');
+        return $request->routeIs('api.v1.*')
+            ? response()->noContent()
+            : to_route('templates.index')->with('saved', 'Request withdrawn.');
     }
 
     public function admin()

@@ -37,8 +37,31 @@ class PortfolioDesignController extends Controller
     public function edit(Request $request, PageTemplate $template)
     {
         $page = $this->page($request, $template);
-        $settings = Design::resolve($template, $page);
+        $api = $request->routeIs('api.v1.*');
+        if ($api) {
+            app(Region::class)->apply($page->user, $page->public_language);
+        }
         $saved = Design::settingsFor($template, $page?->id);
+        $settings = Design::resolve($template, $page, $saved);
+        if ($api) {
+            $photos = [];
+            foreach (array_keys(array_filter($settings['photos'])) as $slot) {
+                $photos[$slot] = route('api.v1.templates.paper.photo', [$template, $page->id, $slot]);
+            }
+            unset($settings['photos'], $saved['photos']);
+            foreach (['fit', 'positions', 'content', 'headings', 'colors', 'cases'] as $field) {
+                $settings[$field] = (object) $settings[$field];
+                if (isset($saved[$field])) {
+                    $saved[$field] = (object) $saved[$field];
+                }
+            }
+
+            return response()->json([
+                'settings' => $settings,
+                'overrides' => (object) $saved,
+                'photo_urls' => (object) $photos,
+            ]);
+        }
         $projects = $page ? $page->items->keyBy('id')->toArray() : Design::sampleProjects();
 
         return view('paper.edit', compact('template', 'page', 'settings', 'saved', 'projects'));
@@ -101,7 +124,7 @@ class PortfolioDesignController extends Controller
             return response()->view('customer.public', [
                 'page' => $page ?? new CustomerPage(['category' => 'personal', 'display_name' => $template->name]),
                 'preview' => $template, 'draft' => $settings, 'draftImages' => $images,
-                'back' => route($page ? 'templates.paper.edit' : 'admin.templates.paper.edit', $template),
+                'back' => $request->routeIs('api.v1.*') ? null : route($page ? 'templates.paper.edit' : 'admin.templates.paper.edit', $template),
             ])->header('Cache-Control', 'private, no-store');
         }
 
@@ -130,7 +153,7 @@ class PortfolioDesignController extends Controller
         }
         $disk->delete(array_values($obsolete));
 
-        if ($request->expectsJson()) {
+        if ($request->expectsJson() || $request->routeIs('api.v1.*')) {
             return response()->json(['message' => __('Portfolio design saved.')]);
         }
 
@@ -140,16 +163,22 @@ class PortfolioDesignController extends Controller
     public function photo(Request $request, PageTemplate $template, int $pageId, string $slot)
     {
         abort_unless($template->layout === 'paper' && in_array($slot, Design::PHOTOS, true), 404);
-        $settings = Design::settingsFor($template, $pageId ?: null);
         if ($pageId) {
             $page = CustomerPage::findOrFail($pageId);
-            $hidden = $settings['hidden'] ?? Design::settingsFor($template, null)['hidden'] ?? [];
             $owner = $request->user()?->isActive() && $request->user()->is($page->user);
+            if ($request->routeIs('api.v1.*')) {
+                abort_unless($owner && $page->category === $request->user()->category, 404);
+                abort_unless(PageTemplate::forCustomer($request->user())->whereKey($template->id)->exists(), 404);
+            }
+            $settings = Design::settingsFor($template, $pageId);
+            $hidden = $settings['hidden'] ?? Design::settingsFor($template, null)['hidden'] ?? [];
             abort_unless($owner || ($page->visible() && $page->page_template_id === $template->id
                 && ! ($slot === 'contact' && ($settings['profile_qr'] ?? false))
                 && ! in_array($slot, $hidden, true)), 404);
         } else {
+            abort_if($request->routeIs('api.v1.*'), 404);
             abort_unless($template->available || $request->user()?->can('settings.manage'), 404);
+            $settings = Design::settingsFor($template, null);
         }
         $path = $settings['photos'][$slot] ?? null;
         $disk = Storage::disk('local');

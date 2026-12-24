@@ -47,7 +47,7 @@ class DatabaseSeeder extends Seeder
             ['email' => $adminEmail],
             [
                 'username' => 'admin'.strtolower(\Illuminate\Support\Str::random(10)),
-                'name' => env('SOCIALBOOST_ADMIN_NAME', 'SocialBoost Admin'),
+                'name' => env('SOCIALBOOST_ADMIN_NAME', 'CloudFolio Admin'),
                 'password' => Hash::make($adminPassword),
                 'status' => 'active',
             ]

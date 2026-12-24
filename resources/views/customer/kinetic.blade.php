@@ -24,7 +24,7 @@
             <figure class="reel">
                 <video id="intro-film" muted loop playsinline preload="metadata"
                     @unless($page->profile_video) poster="{{ asset('kinetic/study-0.jpg') }}" @endunless
-                    src="{{ $page->profile_video ? route('page.video',$page->public_id) : asset('kinetic/reel.mp4') }}" aria-label="{{ __('Profile video') }}" controls></video>
+                    src="{{ $page->profile_video ? (request()->routeIs('api.v1.*') ? route('api.v1.page.video.show') : route('page.video',$page->public_id)) : asset('kinetic/reel.mp4') }}" aria-label="{{ __('Profile video') }}" controls></video>
                 <figcaption>
                     <span class="meta">{{ __('Showreel') }}</span>
                     <button class="toggle" data-play="{{ __('Play') }}" data-pause="{{ __('Pause') }}"  type="button" aria-controls="intro-film" hidden>{{ __('Play') }}</button>
@@ -45,7 +45,7 @@
                         <article style="--delay:{{ ($loop->index % 2)*85 }}ms">
                             <button type="button" class="open" aria-label="{{ __('View :title', ['title' => $item->title]) }}" aria-haspopup="dialog">
                                 <span class="photo">
-                                    <img loading="lazy" src="{{ $item->image ? route('items.photo',$item) : asset('kinetic/study-'.(($loop->index%3)+1).'.jpg') }}" alt="">
+                                    <img loading="lazy" src="{{ $item->image ? route(request()->routeIs('api.v1.*') ? 'api.v1.page.items.photo' : 'items.photo',$item) : asset('kinetic/study-'.(($loop->index%3)+1).'.jpg') }}" alt="">
                                 </span>
                                 <span class="caption"><span class="num">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }}</span>
                                     <span class="title">{{ $item->title }}@if($page->cafe()) · {{ $item->formattedPrice() }}@endif</span><span class="arrow">↗</span>

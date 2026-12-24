@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AccountAccessController extends Controller
 {
@@ -24,7 +25,7 @@ class AccountAccessController extends Controller
     public function recover(Request $request)
     {
         $email = strtolower($request->validate(['email' => ['required', 'email', 'max:255']])['email']);
-        $remind = $request->routeIs('username.email');
+        $remind = $request->routeIs('username.email', 'api.v1.auth.forgot-username');
         $user = User::whereRaw('LOWER(email) = ?', [$email])->where('status', 'active')->first();
         if ($user) {
             if ($remind && $user->username) {
@@ -34,7 +35,11 @@ class AccountAccessController extends Controller
             }
         }
 
-        return back()->with('status', 'If an active account matches that email, you’ll receive '.($remind ? 'a username reminder.' : 'a password reset link.'));
+        $message = 'If an active account matches that email, you’ll receive '.($remind ? 'a username reminder.' : 'a password reset link.');
+
+        return $request->routeIs('api.v1.*')
+            ? response()->json(['message' => $message], 202)
+            : back()->with('status', $message);
     }
 
     public function resetForm(Request $request, string $token)
@@ -60,6 +65,16 @@ class AccountAccessController extends Controller
             });
             event(new PasswordReset($user));
         });
+
+        if ($request->routeIs('api.v1.*')) {
+            if ($status !== Password::PASSWORD_RESET) {
+                throw ValidationException::withMessages([
+                    'email' => 'This reset link is invalid or expired. Request a new one.',
+                ]);
+            }
+
+            return response()->json(['message' => 'Password updated. Sign in with your new password.']);
+        }
 
         return $status === Password::PASSWORD_RESET
             ? to_route('login')->with('status', 'Password updated. Sign in with your new password.')
@@ -95,7 +110,7 @@ class AccountAccessController extends Controller
             return response()->json(['message' => 'Email verified.']);
         }
 
-        return to_route('dashboard')->with('saved', 'Email verified. Welcome to SocialBoost.');
+        return to_route('dashboard')->with('saved', 'Email verified. Welcome to CloudFolio.');
     }
 
     public function resend(Request $request)

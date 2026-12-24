@@ -43,6 +43,9 @@ class CustomerController extends Controller
         }
 
         return response()->json(['total_minor' => $plan->price_minor - $discount,
+            'original_price_minor' => $plan->price_minor,
+            'discount_minor' => $discount,
+            'currency' => $plan->currency,
             'message' => __('First :period :total · Save :discount', [
                 'period' => __($plan->billing_interval),
                 'total' => Region::money($plan->price_minor - $discount),
@@ -92,20 +95,5 @@ class CustomerController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
-    }
-
-    public function storeDraft(Request $request, int $workspace)
-    {
-        $user = $request->user();
-        abort_if($user->isAdmin(), 403);
-        $workspace = $user->activeWorkspaces()->wherePivotIn('role', ['owner', 'admin'])->findOrFail($workspace);
-        $data = $request->validate(['caption' => ['required', 'string', 'max:5000']]);
-        $workspace->posts()->create([
-            'created_by' => $user->id,
-            'caption' => $data['caption'],
-            'status' => 'draft',
-        ]);
-
-        return redirect()->route('dashboard', ['workspace_id' => $workspace->id])->with('saved', true);
     }
 }

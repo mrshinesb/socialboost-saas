@@ -3,7 +3,7 @@
 <head>
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin Login · SocialBoost</title>
+    <title>Admin Login · CloudFolio</title>
     <style>
         *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f5fa;font-family:system-ui,sans-serif;color:#172033}
         .box{width:min(420px,calc(100% - 32px));background:white;padding:34px;border:1px solid #e5e9f0;border-radius:18px;box-shadow:0 12px 40px #0f172a10}
@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="box">
-    <h1>✦ SocialBoost</h1><p>Administrator sign in</p>
+    <h1><img src="{{ asset('cloudfolio-logo.png') }}" width="186" height="62" alt="CloudFolio" style="display:block;max-width:100%;height:auto"></h1><p>Administrator sign in</p>
     @if($errors->any())<div class="error">{{ $errors->first() }}</div>@endif
     <form method="POST" action="{{ route('admin.login.store') }}">
         @csrf

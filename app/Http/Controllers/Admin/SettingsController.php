@@ -33,6 +33,6 @@ class SettingsController extends Controller
     {
         $branding->reset();
 
-        return to_route('admin.settings.edit')->with('status', 'SocialBoost logo restored.');
+        return to_route('admin.settings.edit')->with('status', 'CloudFolio logo restored.');
     }
 }

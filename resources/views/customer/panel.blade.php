@@ -2,7 +2,7 @@
 @section('content')
 <main class="wrap dashboard {{ $page->cafe() ? 'cafe' : 'personal' }}">
     <nav aria-label="Dashboard">
-        @foreach(['dashboard' => $page->cafe() ? 'My Shop' : 'Portfolio', 'profile' => $page->cafe() ? 'Profile' : 'Profile Settings', 'qr' => 'My QR', 'templates.index' => 'Templates'] as $route => $label)
+        @foreach(['dashboard' => $page->cafe() ? 'My Shop' : 'Portfolio', 'profile' => $page->cafe() ? 'Profile' : 'Profile Settings', 'qr' => 'My QR', 'profile.views' => 'Profile views', 'templates.index' => 'Templates'] as $route => $label)
             <a href="{{ route($route) }}" @if(request()->routeIs($route)) aria-current="page" @endif>{{ __($label) }}</a>
         @endforeach
     </nav>

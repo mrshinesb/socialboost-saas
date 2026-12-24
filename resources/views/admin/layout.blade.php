@@ -4,12 +4,12 @@
     <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Admin') · SocialBoost</title>
+    <title>@yield('title', 'Admin') · CloudFolio</title>
     <style>
         :root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#172033;background:#f4f6fb}
         *{box-sizing:border-box}body{margin:0}.shell{display:flex;min-height:100vh}
         aside{width:245px;background:#111827;color:#fff;padding:26px 18px}
-        .brand{font-size:21px;font-weight:800;margin:0 10px 32px}.nav-label{font-size:11px;color:#94a3b8;margin:22px 10px 8px;letter-spacing:.1em}
+        .brand{display:flex;align-items:center;gap:8px;font-size:21px;font-weight:800;margin:0 10px 32px}.brand img{display:block;background:white;border-radius:8px}.nav-label{font-size:11px;color:#94a3b8;margin:22px 10px 8px;letter-spacing:.1em}
         aside a{display:block;color:#cbd5e1;text-decoration:none;padding:10px;border-radius:8px;margin:3px 0}
         aside a:hover,aside a.active{background:#263449;color:#fff}
         main{flex:1;min-width:0}.top{height:70px;background:#fff;border-bottom:1px solid #e7eaf0;display:flex;align-items:center;justify-content:space-between;padding:0 30px}
@@ -39,7 +39,7 @@
 <body>
 <div class="shell">
     <aside>
-        <div class="brand">✦ SocialBoost</div>
+        <div class="brand"><img src="{{ asset('cloudfolio-icon.png') }}" width="33" height="33" alt="">CloudFolio</div>
         <div class="nav-label">OVERVIEW</div>
         <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
         @can('users.view')

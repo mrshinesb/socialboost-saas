@@ -2,7 +2,7 @@
     @forelse($page->items as $item)
         <article class="card">
             @if($item->image)
-                <img class="cover" src="{{ route('items.photo', $item) }}" alt="{{ $item->title }}" loading="lazy">
+                <img class="cover" src="{{ route(request()->routeIs('api.v1.*') ? 'api.v1.page.items.photo' : 'items.photo', $item) }}" alt="{{ $item->title }}" loading="lazy">
             @endif
             <div class="bar">
                 <h3>{{ $item->title }}</h3>

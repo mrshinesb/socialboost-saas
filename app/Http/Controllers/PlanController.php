@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\CustomerSubscriptionResource;
 use App\Models\AuditLog;
 use App\Models\PromoCode;
 use App\Models\Subscription;
@@ -15,6 +16,16 @@ use Illuminate\Validation\ValidationException;
 
 class PlanController extends Controller
 {
+    public function subscription(Request $request)
+    {
+        $workspace = $this->workspace($request)->load(['currentSubscription.plan', 'pendingSubscription.plan']);
+
+        return response()->json([
+            'current' => $workspace->currentSubscription ? new CustomerSubscriptionResource($workspace->currentSubscription) : null,
+            'pending' => $workspace->pendingSubscription ? new CustomerSubscriptionResource($workspace->pendingSubscription) : null,
+        ]);
+    }
+
     private function workspace(Request $request): Workspace
     {
         abort_if($request->user()->isAdmin(), 403);
@@ -48,9 +59,27 @@ class PlanController extends Controller
 
     public function previewPromo(Request $request)
     {
-        $this->workspace($request);
+        $workspace = $this->workspace($request);
         $data = $request->validate(['promo_code' => ['required', 'string', 'max:40']]);
         $promo = PromoCode::where('code', strtoupper(trim($data['promo_code'])))->first();
+
+        if ($request->routeIs('api.v1.*')) {
+            $planId = $request->validate(['plan_id' => ['required', 'integer']])['plan_id'];
+            $plan = SubscriptionPlan::available()->findOrFail($planId);
+            if ($workspace->currentSubscription?->subscription_plan_id === $plan->id
+                || ! $promo?->availableFor($workspace->owner_id)
+                || ! ($discount = $promo->discount($plan))) {
+                throw ValidationException::withMessages(['promo_code' => 'This code is unavailable for this account or plan.']);
+            }
+
+            return response()->json([
+                'plan_id' => $plan->id,
+                'original_price_minor' => $plan->price_minor,
+                'discount_minor' => $discount,
+                'total_minor' => $plan->price_minor - $discount,
+                'currency' => $plan->currency,
+            ]);
+        }
 
         return to_route('plans')->with('promo_preview', $promo?->id ?? -1);
     }
@@ -59,7 +88,7 @@ class PlanController extends Controller
     {
         $workspace = $this->workspace($request);
         $data = $request->validate(['promo_code' => ['nullable', 'string', 'max:40'], 'quoted_minor' => ['nullable', 'integer', 'min:0']]);
-        DB::transaction(function () use ($workspace, $plan, $data) {
+        $change = DB::transaction(function () use ($workspace, $plan, $data) {
             $workspace = Workspace::lockForUpdate()->findOrFail($workspace->id);
             $plan = SubscriptionPlan::available()->lockForUpdate()->findOrFail($plan->id);
             if ($workspace->pendingSubscription || $workspace->currentSubscription?->subscription_plan_id == $plan->id) {
@@ -73,7 +102,13 @@ class PlanController extends Controller
                 throw ValidationException::withMessages(['promo_code' => 'The price changed. Apply the code again to see the new total.']);
             }
             $change->save();
+
+            return $change->setRelation('plan', $plan);
         });
+
+        if ($request->routeIs('api.v1.*')) {
+            return (new CustomerSubscriptionResource($change))->response()->setStatusCode(201);
+        }
 
         return to_route('plans')->with('saved', 'Request sent for admin approval. Your current plan stays active until approval.');
     }
@@ -84,7 +119,9 @@ class PlanController extends Controller
             ->update(['status' => 'cancelled', 'cancelled_at' => now()]);
         abort_unless($updated, 404);
 
-        return to_route('plans')->with('saved', 'Request withdrawn.');
+        return $request->routeIs('api.v1.*')
+            ? response()->noContent()
+            : to_route('plans')->with('saved', 'Request withdrawn.');
     }
 
     public function index()

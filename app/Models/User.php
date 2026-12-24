@@ -18,11 +18,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected $fillable = ['name', 'email', 'password', 'status', 'category', 'username'];
 
-    protected $hidden = ['password', 'remember_token', 'social_id', 'social_provider', 'verification_required'];
+    protected $hidden = ['password', 'remember_token', 'social_id', 'social_provider', 'verification_required', 'share_profile_visits'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'share_profile_visits' => 'boolean'];
     }
 
     public const ADMIN_ROLES = ['Super Admin', 'Admin', 'Finance Manager', 'Support Manager'];

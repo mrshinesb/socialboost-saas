@@ -95,7 +95,7 @@ class RegionTest extends TestCase
             'password' => 'example-password', 'password_confirmation' => 'example-password', 'plan_id' => $plan->id,
         ])->assertRedirect('/email/verify');
         $mail = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
-        $this->assertSame('Votre code de vérification SocialBoost', $mail->getSubject());
+        $this->assertSame('Votre code de vérification CloudFolio', $mail->getSubject());
         $this->assertStringContainsString('Ce code expire dans 10 minutes', $mail->getHtmlBody());
         $this->assertStringContainsString('Ce code expire dans 10 minutes', $mail->getTextBody());
     }

@@ -54,7 +54,7 @@ class BrandingTest extends TestCase
         $this->put('/admin/settings', ['favicon' => UploadedFile::fake()->image('logo.jpg', 640, 640)])
             ->assertRedirect('/admin/settings');
         $this->assertNotSame($default, $branding->url());
-        $this->get('/admin/settings')->assertSee($branding->url())->assertSee('Restore SocialBoost logo');
+        $this->get('/admin/settings')->assertSee($branding->url())->assertSee('Restore CloudFolio logo');
         $this->get($branding->url())->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->assertSame(512, getimagesize($branding->path())[0]);
         $this->admin->notify(new VerifyEmailCode('012345'));

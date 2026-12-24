@@ -1,6 +1,6 @@
-# SocialBoost
+# CloudFolio
 
-SocialBoost is a workspace-based social media management application built with Laravel 12, Blade, Sanctum and Spatie Laravel Permission.
+CloudFolio is a workspace-based social media management application built with Laravel 12, Blade, Sanctum and Spatie Laravel Permission.
 
 ## Local setup
 
@@ -36,6 +36,12 @@ Choose Personal or Café and select a plan at [registration](http://127.0.0.1:80
 - Published portfolios and shops use `/username`. Existing `/p/{public_id}` links redirect while the original page is visible.
 - My QR downloads a PNG for the current page. Generate it on the deployed site before printing. Localhost links only work on the host computer.
 
+### Profile views
+
+Open **Profile views** in the web dashboard or under **Page → Profile views** in Flutter. Each category has its own 30-day totals and recent named visitors. Signed-in visitors appear by name and username only when they enable visit sharing. Other visits contribute to the anonymous count. Turning sharing off anonymizes earlier visits.
+
+Repeated visits from the same signed-in account or anonymous browser session are counted at most once per 30 minutes per page. Owner previews are excluded. The profile views feature stores no IP addresses or browser fingerprints. The Laravel scheduler prunes visits older than 30 days.
+
 ### Language and shop currency
 
 [Admin settings](http://127.0.0.1:8000/admin/settings) set defaults for the customer interface and new shop items. Each customer can override or restore these defaults in [Profile](http://127.0.0.1:8000/dashboard/profile). Under Public profile language, customers can choose a separate language for each portfolio or shop, or keep Same as dashboard. Template previews use the public language too. The customer interface supports English, Spanish, French, German and Italian. Admin tools remain in English. Customer content and imported template text are preserved.
@@ -50,7 +56,7 @@ Admins with customer management permission can open [Customers awaiting verifica
 
 New email and social registrations must complete the local six-digit image CAPTCHA, then enter the six-digit code emailed to them while signed in to the same account. CAPTCHA challenges and email codes expire after 10 minutes. Five incorrect guesses invalidate the code. Resending replaces the previous code. Password reset links expire after 60 minutes.
 
-Admins with `settings.manage` can upload a square PNG or JPEG under [Settings](http://127.0.0.1:8000/admin/settings). Browser tabs and account emails use this image, falling back to `public/socialboost.png`. Download the current logo there to set the sender photo in the sending mailbox settings.
+Admins with `settings.manage` can upload a square PNG or JPEG under [Settings](http://127.0.0.1:8000/admin/settings). Browser tabs and account emails use this image, falling back to `public/cloudfolio-icon.png`. Download the current logo there to set the sender photo in the sending mailbox settings.
 
 The local `MAIL_MAILER=log` setting writes emails to `storage/logs/laravel.log`. Treat that file as private. For delivery to inboxes, configure the SMTP mailer and sender in `.env` and set `APP_URL` to the application's actual origin. Run `php artisan config:clear` after changing local settings.
 
@@ -101,27 +107,81 @@ Customers can apply one code on the Plans page to preview the first billing peri
 
 [Generate a batch](http://127.0.0.1:8000/admin/promos/bulk) for 1 to 1,000 unique codes with common discount settings and an optional prefix. Each generated code is permanently limited to one redemption across all customers. A pending request reserves the code. Withdrawal or decline releases it. Open a batch from the promo list to download its CSV, which includes reserved and used codes with their current status.
 
-## Initial API
+## Flutter API
 
-| Method | Endpoint | Purpose |
+The [Android and iOS app](mobile/README.md) lives in `mobile/` and uses these endpoints.
+
+Use `https://<your-cloudfolio-host>/api/v1` as the base URL. Send `Accept: application/json` and use `Content-Type: application/json` for JSON bodies. Store the token from login or registration in secure device storage. Attach `Authorization: Bearer <token>` to authenticated requests, including private media downloads. Logout revokes the token used for the request.
+
+Paths below are relative to `/api/v1`.
+
+### Account and workspace
+
+| Method | Path | Request and response |
 |---|---|---|
-| GET | `/api/v1/plans` | List available plans and IDs |
-| GET | `/api/v1/auth/captcha` | Fetch a single-use `captcha_id` and a PNG data URL in `image` |
-| POST | `/api/v1/auth/register` | Include `plan_id`, `captcha_id` and the six digits as a `captcha` string. Optional fields include `username` and `promo_code` |
-| POST | `/api/v1/auth/verification-notification` | Resend the code with the registration bearer token |
-| POST | `/api/v1/auth/verify` | Send `code` as a six-digit string with the registration bearer token |
-| POST | `/api/v1/auth/login` | Issue Sanctum token |
-| POST | `/api/v1/auth/logout` | Revoke current token |
-| GET | `/api/v1/me` | Current customer |
-| GET | `/api/v1/workspaces` | List accessible workspaces |
-| GET | `/api/v1/workspaces/{workspace}` | Workspace details |
-| GET | `/api/v1/dashboard?workspace_id={id}` | Workspace dashboard summary |
+| GET | `/plans` | Public list of available plans with prices, currencies, billing intervals and item limits |
+| GET | `/auth/captcha` | Returns a single-use `captcha_id` and a PNG data URL in `image` |
+| POST | `/auth/register/promo` | Send `plan_id` and `promo_code`. Returns the original price, discount and total for registration |
+| POST | `/auth/register` | Send `name`, `email`, `password`, `password_confirmation`, `plan_id`, `captcha_id` and six-digit string `captcha`. Optional fields are `category` (`personal` or `cafe`), `username`, `workspace_name`, `promo_code` and `quoted_minor` |
+| POST | `/auth/login` | Send the email or username as `email`, plus `password` and optional `device_name`. Returns a token and `verification_required` |
+| GET | `/auth/status` | Returns the signed-in user and `verification_required`, including for customers who still need to verify |
+| POST | `/auth/verify` | Send the six-digit string `code` with the bearer token |
+| POST | `/auth/verification-notification` | Resends the code for the signed-in account |
+| POST | `/auth/forgot-password` | Send `email`. Returns an identical `202` response for known and unknown accounts |
+| POST | `/auth/forgot-username` | Send `email`. Returns an identical `202` response for known and unknown accounts |
+| POST | `/auth/reset-password` | Send `email`, the `token` from the reset link, `password`, and `password_confirmation`. Existing bearer tokens are revoked. The emailed link also opens the web reset form |
+| POST | `/auth/logout` | Revokes the current bearer token |
+| GET | `/me` | Returns the current verified user |
+| GET | `/workspaces` | Returns accessible active workspaces and the caller's membership role in each `pivot` |
+| GET | `/workspaces/{workspace}` | Returns workspace details |
+| GET | `/dashboard?workspace_id={id}` | Returns counts and the current subscription. Omitting `workspace_id` uses the first accessible active workspace |
+| GET | `/workspaces/{workspace}/social-accounts` | Lists paginated social account metadata already stored for the workspace |
+| GET, POST | `/workspaces/{workspace}/drafts` | Lists drafts or creates one with `caption` and optional `title` |
+| GET, PUT, DELETE | `/workspaces/{workspace}/drafts/{draft}` | Reads, edits or deletes a draft. Workspace owners and admins can write |
 
-Pass the token as `Authorization: Bearer YOUR_TOKEN` and `Accept: application/json`.
+### Profile, menu and portfolio
+
+| Method | Path | Request and response |
+|---|---|---|
+| GET, PUT | `/preferences` | Reads supported and default language and currency values. To update, send both `language` and `currency`. Use `null` to restore the site default |
+| GET, PUT | `/page` | Reads or updates the current category's page. Send `display_name` and the desired `published` boolean. Optional fields are `headline`, `bio`, `location`, `website` and `public_language`. The response includes the public share link, private media URLs and a temporary `owner_preview_url` for published pages |
+| GET | `/page/views` | Returns 30-day totals in `summary`, named visits in `data`, the current `share_visits` setting and `has_more` for pagination |
+| PUT | `/page/views/privacy` | Send a boolean `share_visits` to change whether visits disclose your name and username. Turning sharing off anonymizes prior visits |
+| PUT | `/page/category` | Send `category` as `personal` or `cafe`. Switching keeps the previous category's content and unpublishes its page |
+| GET | `/page/qr.png` | Returns the share QR as PNG |
+| GET, POST, DELETE | `/page/video` | Reads a private MP4 with range support, uploads a multipart `video` field, or removes the clip |
+| GET, POST | `/page/items` | Lists paginated projects or menu items, or creates one |
+| GET, PUT, DELETE | `/page/items/{id}` | Reads, updates or deletes an item on the current page |
+| GET | `/page/items/{id}/photo` | Returns the item's private photo |
+
+Items require `title`. The `description` is optional. Personal items accept an optional HTTP(S) `url`. Café items require `price` as a decimal such as `"3.50"` and accept an optional `currency` code. If omitted, currency is retained on an existing item or defaults to the owner's shop preference for a new item. JSON responses use integer `price_minor` with the currency code.
+
+Send new item photos as multipart `photo` fields. For multipart updates, send `POST` to the item or Paper endpoint with a form field `_method=PUT` so PHP can parse the upload. Send JSON updates using `PUT` directly.
+
+### Templates and billing
+
+| Method | Path | Request and response |
+|---|---|---|
+| GET | `/templates` | Returns the catalog, the active template ID, current order information and applicable actions |
+| GET | `/templates/{template}/preview` | Returns private HTML rendered with the customer's current page |
+| POST | `/templates/{template}` | Send `action` as `apply` or `request` and the displayed `price_minor`. Returns the updated page or a pending order |
+| DELETE | `/templates/orders/{order}` | Withdraws a pending template order |
+| GET, PUT | `/templates/{template}/paper` | Reads resolved design settings, saved overrides and private photo URLs, or replaces the editable settings. Send `intent: "preview"` for HTML without saving |
+| GET | `/templates/{template}/paper/photos/{pageId}/{slot}` | Returns an uploaded Paper photo |
+| GET | `/subscription` | Returns `current` and `pending` for the billing workspace |
+| POST | `/subscription/promo` | Send `plan_id` and `promo_code`. Returns `original_price_minor`, `discount_minor`, `total_minor` and `currency` |
+| POST | `/subscription/requests/{plan}` | Creates a plan-change request. For a promo, send `promo_code` and the quoted `total_minor` as `quoted_minor` |
+| DELETE | `/subscription/requests/{subscription}` | Withdraws a pending plan-change request |
+
+Paper updates accept `font`, `profile_qr`, `headings`, `colors`, `positions`, `hidden`, `content`, `fit`, `excluded` and `cases`. Use case-study item IDs as keys in `cases`. For photos, upload multipart fields named `about`, `future` or `contact`. To delete photos, send slot names in the `remove` array. Use the saved `overrides` as the starting point when editing to preserve inherited defaults. When displaying private preview HTML, fetch protected images and video using authenticated requests to the CloudFolio API origin. The public page URL can be shared or opened in a browser directly.
+
+Paginated endpoints accept `page` and `per_page` (default 20, maximum 100). Items return `data`, `links` and `meta`. Drafts and social accounts return `data` with pagination fields at the top level. Newly created records return `201`. Deletes return `204` with an empty body. Validation errors return `422` with `message` and field-specific `errors`. A missing or revoked token returns `401`. A verified-only route returns `403` with code `email_verification_required` when the signed-in account still needs verification.
+
+The Flutter API covers customer workflows. Staff approvals and Google/Facebook sign-in use the web interface. Social publishing, analytics ingestion and live payments require provider integrations.
 
 ## Important implementation notes
 
-- Workspace ownership and membership are enforced in the starter API through membership checks. Extend the same policy pattern to every workspace-owned resource.
+- The API scopes workspace access to active memberships and checks the caller’s role for draft writes. Extend the same policy pattern to every workspace-owned resource.
 - `social_tokens` uses Laravel's encrypted cast. Never expose token fields in API resources or logs.
 - Social account connection, post publishing, analytics ingestion, Stripe and PayPal are represented by schema foundations only. Their live integrations require provider credentials, OAuth callback handlers, webhook verification and platform-specific app approvals.
 - Payment webhooks must be signature-verified and idempotent before changing subscription state.

@@ -15,7 +15,7 @@ class UsernameReminder extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your SocialBoost username')
+            ->subject('Your CloudFolio username')
             ->line('Your username is '.$notifiable->username.'.')
             ->line('You can also sign in with your email address.')
             ->action('Sign in', route('login'))
