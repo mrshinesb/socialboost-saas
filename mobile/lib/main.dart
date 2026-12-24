@@ -120,7 +120,7 @@ class _CloudFolioState extends State<CloudFolio> {
 
   Future<void> _signOut() async {
     try {
-      await widget.api.request('/auth/logout', method: 'POST');
+      await widget.api.request('/auth/logout', method: 'POST', body: {});
     } on ApiFailure catch (error) {
       if (error.status != 401 && error.status != 403) rethrow;
     }

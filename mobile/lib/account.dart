@@ -525,6 +525,7 @@ class _VerifyAccountState extends State<VerifyAccount> {
                   await widget.api.request(
                     '/auth/verification-notification',
                     method: 'POST',
+                    body: {},
                   );
                   if (context.mounted) {
                     notice(context, 'A new code was requested.');

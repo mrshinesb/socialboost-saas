@@ -12,10 +12,11 @@ List<Json> rows(Object? value) => (value as List).cast<Json>();
 
 Uri apiBase() {
   const configured = String.fromEnvironment('SOCIALBOOST_API_URL');
+  if (configured.isNotEmpty) return Uri.parse(configured);
+  if (kReleaseMode) return Uri.https('social.quantixerp.com', '/api/v1');
+
   final host = Platform.isAndroid ? '10.0.2.2' : 'localhost';
-  return Uri.parse(
-    configured.isEmpty ? 'http://$host:8000/api/v1' : configured,
-  );
+  return Uri.http('$host:8000', '/api/v1');
 }
 
 class ApiFailure implements Exception {

@@ -27,7 +27,7 @@ The development build defaults to `http://10.0.2.2:8000/api/v1` on the Android e
 flutter run --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
 ```
 
-Release builds require an HTTPS API URL.
+Release builds use `https://social.quantixerp.com/api/v1` by default. To test against a different server, set `SOCIALBOOST_API_URL` to that server's HTTPS API URL.
 
 ## App workflows
 
@@ -68,7 +68,7 @@ keyPassword=YOUR_KEY_PASSWORD
 From `mobile/`, build the signed AAB. Increment the build number for any version already submitted.
 
 ```sh
-flutter build appbundle --release --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
+flutter build appbundle --release
 ```
 
 The bundle is written to `build/app/outputs/bundle/release/app-release.aab`. A build without `key.properties` produces an unsigned bundle for inspection. Confirm the signature before uploading. The current Android build targets API 36 and uses 16 KB-aligned native libraries. [Target API requirements](https://developer.android.com/google/play/requirements/target-sdk) · [16 KB page size support](https://developer.android.com/guide/practices/page-sizes)
@@ -78,7 +78,7 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`. A b
 Use Xcode 26 or later with the iOS 26 SDK or newer. Open `ios/Runner.xcworkspace`, assign the Apple Developer team under **Signing & Capabilities**, and confirm that the App Store Connect record uses `com.cloudfolio.sbglobal.uk`. Test on iPhone and iPad before building.
 
 ```sh
-flutter build ipa --release --dart-define=SOCIALBOOST_API_URL=https://your-cloudfolio-host/api/v1
+flutter build ipa --release
 ```
 
 Validate the signed archive in Xcode Organizer before upload. [Apple SDK requirements](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a/)
