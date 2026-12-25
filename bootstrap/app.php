@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn ($request) => route($request->is('admin/*') ? 'admin.login' : 'login'));
         $middleware->redirectUsersTo(fn ($request) => route($request->user()->isAdmin() ? 'admin.dashboard' : 'dashboard'));
         $middleware->web(append: [ApplyRegion::class]);
+        $middleware->validateCsrfTokens(except: ['webhooks/stripe', 'webhooks/paypal']);
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'active' => EnsureActiveUser::class,

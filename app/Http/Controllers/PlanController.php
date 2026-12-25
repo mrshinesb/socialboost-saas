@@ -23,6 +23,7 @@ class PlanController extends Controller
         return response()->json([
             'current' => $workspace->currentSubscription ? new CustomerSubscriptionResource($workspace->currentSubscription) : null,
             'pending' => $workspace->pendingSubscription ? new CustomerSubscriptionResource($workspace->pendingSubscription) : null,
+            'gateways' => app(\App\Services\Payments\PaymentProcessor::class)->gateways(),
         ]);
     }
 

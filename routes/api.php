@@ -8,6 +8,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PersonalTemplateController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PortfolioDesignController;
 use App\Http\Controllers\ProfileVisitController;
@@ -98,6 +99,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/', [TemplateController::class, 'catalog'])->name('index');
             Route::get('/{template}/preview', [TemplateController::class, 'preview'])->whereNumber('template')->name('preview');
             Route::post('/{template}', [TemplateController::class, 'select'])->whereNumber('template')->middleware('throttle:20,1,template')->name('select');
+            Route::post('/{template}/checkout', [PaymentController::class, 'templateCheckout'])->whereNumber('template')->middleware('throttle:10,1,template-checkout')->name('checkout');
             Route::delete('/orders/{order}', [TemplateController::class, 'withdraw'])->whereNumber('order')->name('withdraw');
             Route::get('/{template}/paper', [PortfolioDesignController::class, 'edit'])->whereNumber('template')->name('paper.show');
             Route::put('/{template}/paper', [PortfolioDesignController::class, 'save'])->whereNumber('template')->middleware('throttle:20,1,paper-save')->name('paper.update');
@@ -109,6 +111,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/', 'subscription')->name('show');
             Route::post('/promo', 'previewPromo')->middleware('throttle:10,1,subscription-promo')->name('promo');
             Route::post('/requests/{plan}', 'requestChange')->whereNumber('plan')->middleware('throttle:10,1,subscription-request')->name('request');
+            Route::post('/checkout/{plan}', [PaymentController::class, 'subscriptionCheckout'])->whereNumber('plan')->middleware('throttle:10,1,subscription-checkout')->name('checkout');
             Route::delete('/requests/{subscription}', 'withdraw')->whereNumber('subscription')->name('withdraw');
         });
     });

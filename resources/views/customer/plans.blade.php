@@ -5,7 +5,10 @@
     @php($pending = $workspace->pendingSubscription)
     <h1>{{ __('Subscription plans') }}</h1>
     <p>{{ __('Current plan') }} <strong>{{ $current?->name ?? __('None') }}</strong> · {{ $page->items()->count() }} {{ $page->cafe() ? __('menu items') : __('projects') }} {{ __('saved') }}</p>
-    <p>{{ __('Plan changes require approval. No payment is collected here.') }}</p>
+    @php($gateways = app(\App\Services\Payments\PaymentProcessor::class)->gateways())
+    @if(request('payment') === 'success')<p role="status">{{ __('Payment received. Your plan activates as soon as the payment provider confirms it.') }}</p>@endif
+    @if(request('payment') === 'cancelled')<p role="alert">{{ __('Payment cancelled. Your current plan is unchanged.') }}</p>@endif
+    <p>{{ $gateways['stripe'] || $gateways['paypal'] ? __('Pay online to activate instantly, or request a change for manual approval.') : __('Plan changes require approval. No payment is collected here.') }}</p>
     @include('promo-quote',['subscription'=>$workspace->currentSubscription])
     @if(!$pending)
         <form class="card request promo" action="{{ route('plans.promo') }}" method="post">
@@ -52,6 +55,20 @@
                 @if($current?->is($plan))
                     <strong>{{ __('Current plan') }}</strong>
                 @elseif(!$pending)
+                    @if($plan->price_minor > 0 && ($gateways['stripe'] || $gateways['paypal']))
+                        @foreach(['stripe' => 'Stripe', 'paypal' => 'PayPal'] as $provider => $label)
+                            @if($gateways[$provider])
+                                <form method="post" action="{{ route('plans.checkout', $plan) }}">
+                                    @csrf
+                                    <input type="hidden" name="provider" value="{{ $provider }}">
+                                    @if(isset($discounts[$plan->id]))
+                                        <input type="hidden" name="promo_code" value="{{ $promo->code }}">
+                                    @endif
+                                    <button>{{ __('Pay with') }} {{ $label }}</button>
+                                </form>
+                            @endif
+                        @endforeach
+                    @endif
                     <form method="post" action="{{ route('plans.request', $plan) }}">
                         @csrf
                         @if(isset($discounts[$plan->id]))

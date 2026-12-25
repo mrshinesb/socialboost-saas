@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TemplateOrder extends Model
 {
-    protected $fillable = ['user_id', 'price_minor', 'status', 'reviewed_by'];
+    protected $fillable = ['user_id', 'page_template_id', 'price_minor', 'status', 'reviewed_by', 'provider', 'provider_order_id'];
 
     public function template()
     {
@@ -16,5 +16,10 @@ class TemplateOrder extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
     }
 }
