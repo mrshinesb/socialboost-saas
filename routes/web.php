@@ -87,6 +87,7 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
     });
     Route::get('/dashboard/plans', [PlanController::class, 'compare'])->name('plans');
     Route::post('/dashboard/plans/promo', [PlanController::class, 'previewPromo'])->middleware('throttle:10,1')->name('plans.promo');
+    Route::get('/dashboard/plans/{plan}', fn () => to_route('plans'))->whereNumber('plan');
     Route::post('/dashboard/plans/{plan}', [PlanController::class, 'requestChange'])->middleware('throttle:10,1')->name('plans.request');
     Route::post('/dashboard/plans/{plan}/checkout', [PaymentController::class, 'subscriptionCheckout'])->middleware('throttle:10,1')->name('plans.checkout');
     Route::delete('/dashboard/plans/request/{subscription}', [PlanController::class, 'withdraw'])->name('plans.withdraw');
