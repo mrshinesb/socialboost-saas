@@ -41,6 +41,7 @@ class TemplateController extends Controller
         if ($request->routeIs('api.v1.*')) {
             return response()->json([
                 'active_template_id' => $page->page_template_id,
+                'gateways' => app(\App\Services\Payments\PaymentProcessor::class)->gateways(),
                 'data' => $templates->map(function (PageTemplate $template) {
                     $order = $template->orders->first();
                     $unlocked = ! $template->price_minor || $order?->status === 'approved';

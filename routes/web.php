@@ -10,6 +10,8 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DraftController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PersonalTemplateController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\PortfolioDesignController;
 use App\Http\Controllers\ProfileVisitController;
@@ -79,11 +81,14 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
         Route::get('/', 'catalog')->name('index');
         Route::get('/{template}/preview', 'preview')->name('preview');
         Route::post('/{template}', 'select')->middleware('throttle:20,1')->name('select');
+        Route::post('/{template}/checkout', [PaymentController::class, 'templateCheckout'])->middleware('throttle:10,1')->name('checkout');
+        Route::get('/payment/paypal/return', [PaymentController::class, 'paypalTemplateReturn'])->name('payment.paypal.return');
         Route::delete('/orders/{order}', 'withdraw')->name('withdraw');
     });
     Route::get('/dashboard/plans', [PlanController::class, 'compare'])->name('plans');
     Route::post('/dashboard/plans/promo', [PlanController::class, 'previewPromo'])->middleware('throttle:10,1')->name('plans.promo');
     Route::post('/dashboard/plans/{plan}', [PlanController::class, 'requestChange'])->middleware('throttle:10,1')->name('plans.request');
+    Route::post('/dashboard/plans/{plan}/checkout', [PaymentController::class, 'subscriptionCheckout'])->middleware('throttle:10,1')->name('plans.checkout');
     Route::delete('/dashboard/plans/request/{subscription}', [PlanController::class, 'withdraw'])->name('plans.withdraw');
     Route::controller(PageController::class)->group(function () {
         Route::get('/dashboard', 'index')->name('dashboard');
@@ -180,3 +185,6 @@ Route::prefix('{username}')->where(['username' => '[A-Za-z0-9_]{3,32}'])->name('
     Route::get('/visitingcard', [VisitingCardController::class, 'show'])->name('visiting-card');
     Route::get('/wiki', [WikiPageController::class, 'show'])->name('wiki');
 });
+
+Route::post('/webhooks/stripe', [PaymentWebhookController::class, 'stripe'])->name('webhooks.stripe');
+Route::post('/webhooks/paypal', [PaymentWebhookController::class, 'paypal'])->name('webhooks.paypal');

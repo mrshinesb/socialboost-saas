@@ -16,6 +16,24 @@ return [
 
     'show_social_login' => env('SHOW_SOCIAL_LOGIN', false),
 
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
+    'paypal' => [
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'secret' => env('PAYPAL_SECRET'),
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+        'mode' => env('PAYPAL_MODE', 'sandbox'),
+        'product_id' => env('PAYPAL_PRODUCT_ID'),
+        'plans' => [
+            'pro' => env('PAYPAL_PLAN_PRO'),
+            'business' => env('PAYPAL_PLAN_BUSINESS'),
+        ],
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

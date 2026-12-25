@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'ui.dart';
+import 'web_page.dart';
 
 class Settings extends StatelessWidget {
   const Settings({
@@ -150,11 +151,12 @@ class _PlansState extends State<Plans> {
     }
   }
 
-  Future<void> _request(Json plan) async {
+  Future<void> _request(Json plan, Json gateways) async {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => _PlanRequest(api: widget.api, plan: plan),
+        builder: (_) =>
+            _PlanRequest(api: widget.api, plan: plan, gateways: gateways),
       ),
     );
     if (mounted && saved == true) await _refresh();
@@ -227,7 +229,10 @@ class _PlansState extends State<Plans> {
                       : pending != null
                       ? null
                       : TextButton(
-                          onPressed: () => _request(plan),
+                          onPressed: () => _request(
+                            plan,
+                            (data.subscription['gateways'] as Json?) ?? {},
+                          ),
                           child: const Text('Request'),
                         ),
                 ),
@@ -240,9 +245,14 @@ class _PlansState extends State<Plans> {
 }
 
 class _PlanRequest extends StatefulWidget {
-  const _PlanRequest({required this.api, required this.plan});
+  const _PlanRequest({
+    required this.api,
+    required this.plan,
+    this.gateways = const {},
+  });
   final Api api;
   final Json plan;
+  final Json gateways;
 
   @override
   State<_PlanRequest> createState() => _PlanRequestState();
@@ -280,6 +290,32 @@ class _PlanRequestState extends State<_PlanRequest> {
     }
   }
 
+  Future<void> _pay(String provider) async {
+    final code = _promo.text.trim();
+    if (code.isNotEmpty && _quote == null) {
+      notice(context, 'Check the promo code before paying.');
+      return;
+    }
+    try {
+      final result = await widget.api.object(
+        '/subscription/checkout/${widget.plan['id']}',
+        method: 'POST',
+        body: {
+          'provider': provider,
+          if (code.isNotEmpty) 'promo_code': code,
+        },
+      );
+      if (!mounted) return;
+      final paid = await openCheckout(
+        context,
+        Uri.parse(textValue(result['checkout_url'])),
+      );
+      if (mounted && paid) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) notice(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Editor(
     title: 'Request ${widget.plan['name']}',
@@ -311,6 +347,22 @@ class _PlanRequestState extends State<_PlanRequest> {
           Text(
             'First period · ${money(_quote!['total_minor'], _quote!['currency'])}',
           ),
+        if ((widget.plan['price_minor'] as num? ?? 0) > 0) ...[
+          const SizedBox(height: 16),
+          if (widget.gateways['stripe'] == true)
+            FilledButton(
+              onPressed: () => _pay('stripe'),
+              child: const Text('Pay with Stripe'),
+            ),
+          if (widget.gateways['paypal'] == true)
+            FilledButton(
+              onPressed: () => _pay('paypal'),
+              child: const Text('Pay with PayPal'),
+            ),
+          if (widget.gateways['stripe'] == true ||
+              widget.gateways['paypal'] == true)
+            const Text('Paying activates the plan immediately.'),
+        ],
       ],
     ),
     save: () async {
@@ -381,6 +433,25 @@ class _TemplatesState extends State<Templates> {
           },
         );
       }
+      if (mounted) await _refresh();
+    } catch (error) {
+      if (mounted) notice(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _buy(Json design, String provider) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.api.object(
+        '/templates/${design['id']}/checkout',
+        method: 'POST',
+        body: {'provider': provider},
+      );
+      if (!mounted) return;
+      await openCheckout(context, Uri.parse(textValue(result['checkout_url'])));
       if (mounted) await _refresh();
     } catch (error) {
       if (mounted) notice(context, error);
@@ -525,6 +596,25 @@ class _TemplatesState extends State<Templates> {
                               design['can_apply'] == true ? 'Apply' : 'Request',
                             ),
                           ),
+                        if (design['can_apply'] != true &&
+                            (design['price_minor'] as num? ?? 0) > 0) ...[
+                          if ((catalog['gateways'] as Json?)?['stripe'] ==
+                              true)
+                            FilledButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _buy(design, 'stripe'),
+                              child: const Text('Buy with Stripe'),
+                            ),
+                          if ((catalog['gateways'] as Json?)?['paypal'] ==
+                              true)
+                            FilledButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _buy(design, 'paypal'),
+                              child: const Text('Buy with PayPal'),
+                            ),
+                        ],
                         if (design['can_customize'] == true)
                           TextButton(
                             onPressed: _busy ? null : () => _customize(design),

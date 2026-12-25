@@ -108,6 +108,73 @@ Customers can apply one code on the Plans page to preview the first billing peri
 
 [Generate a batch](http://127.0.0.1:8000/admin/promos/bulk) for 1 to 1,000 unique codes with common discount settings and an optional prefix. Each generated code is permanently limited to one redemption across all customers. A pending request reserves the code. Withdrawal or decline releases it. Open a batch from the promo list to download its CSV, which includes reserved and used codes with their current status.
 
+### Payments (Stripe + PayPal)
+
+Customers can pay for paid plans (recurring) and paid templates (one-time) with
+Stripe Checkout or PayPal, on the web dashboard and in the Flutter app. Stripe
+Checkout automatically offers Visa/Mastercard/Amex and, when enabled in the
+Stripe dashboard, Apple Pay and Google Pay. PayPal offers PayPal balance and
+card payments. If a gateway is not configured its pay buttons are hidden and
+the manual request/admin-approval flow above remains as the fallback.
+
+Promo codes discount only the first billing period: Stripe uses a one-time
+`amount_off` coupon; PayPal uses a one-cycle TRIAL billing cycle at the
+discounted price, then REGULAR cycles at full price. Renewals bill full price.
+Webhooks are signature-verified and idempotent (payments dedupe on provider +
+provider payment id). Activating a paid subscription cancels the previous
+plan and, best effort, its provider billing.
+
+Setup:
+
+1. Create a Stripe account and a PayPal Business app
+   (developer.paypal.com → Apps & Credentials; use Sandbox first).
+2. Set the environment variables (never commit real secrets):
+
+   ```dotenv
+   STRIPE_KEY=pk_...
+   STRIPE_SECRET=sk_...
+   STRIPE_WEBHOOK_SECRET=whsec_...
+   PAYPAL_CLIENT_ID=...
+   PAYPAL_SECRET=...
+   PAYPAL_WEBHOOK_ID=...
+   PAYPAL_MODE=sandbox
+   # Optional, to reuse PayPal catalog objects instead of creating them:
+   PAYPAL_PRODUCT_ID=
+   PAYPAL_PLAN_PRO=
+   PAYPAL_PLAN_BUSINESS=
+   ```
+
+   If the PayPal product/plan ids are blank they are created via the API on
+   first checkout and the created ids are written to the Laravel log; pin
+   them in `.env` afterwards. A configured plan id is only reused for
+   checkouts without a promo code.
+3. Run `php artisan migrate` (adds `template_orders.provider`,
+   `provider_order_id` and `payments.template_order_id`).
+4. Register webhooks pointing at your HTTPS origin:
+   - Stripe dashboard → Developers → Webhooks → `POST https://<host>/webhooks/stripe`
+     with events `checkout.session.completed`, `invoice.paid`,
+     `customer.subscription.updated`, `customer.subscription.deleted`.
+     Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+   - PayPal app → Webhooks → `POST https://<host>/webhooks/paypal`
+     with events `BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`,
+     `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.EXPIRED`,
+     `BILLING.SUBSCRIPTION.SUSPENDED`, `CHECKOUT.ORDER.APPROVED`,
+     `PAYMENT.CAPTURE.COMPLETED`. Copy the webhook id into `PAYPAL_WEBHOOK_ID`.
+5. Sandbox test: Stripe test card `4242 4242 4242 4242` (any future expiry/CVC)
+   and a PayPal sandbox buyer account. For local webhook testing use the
+   Stripe CLI (`stripe listen --forward-to localhost:8000/webhooks/stripe`)
+   or a tunnel for PayPal.
+6. Go live: swap in live keys, set `PAYPAL_MODE=live`, register live
+   webhooks, and clear config cache (`php artisan config:clear`).
+
+API: `POST /api/v1/subscription/checkout/{plan}` and
+`POST /api/v1/templates/{template}/checkout` with
+`{"provider": "stripe"|"paypal", "promo_code": "..."}` return
+`{"checkout_url": "..."}`. `GET /api/v1/subscription` and
+`GET /api/v1/templates` include `gateways: {stripe, paypal}` booleans so
+clients only show configured pay buttons.
+
+
 ## Flutter API
 
 The [Android and iOS app](mobile/README.md) lives in `mobile/` and uses these endpoints.
@@ -183,14 +250,14 @@ Paper updates accept `font`, `profile_qr`, `headings`, `colors`, `positions`, `h
 
 Paginated endpoints accept `page` and `per_page` (default 20, maximum 100). Items return `data`, `links` and `meta`. Drafts and social accounts return `data` with pagination fields at the top level. Newly created records return `201`. Deletes return `204` with an empty body. Validation errors return `422` with `message` and field-specific `errors`. A missing or revoked token returns `401`. A verified-only route returns `403` with code `email_verification_required` when the signed-in account still needs verification.
 
-The Flutter API covers customer workflows. Staff approvals and Google/Facebook sign-in use the web interface. Social publishing, analytics ingestion and live payments require provider integrations.
+The Flutter API covers customer workflows. Staff approvals and Google/Facebook sign-in use the web interface. Social publishing and analytics ingestion require provider integrations. Live payments run through Stripe/PayPal as described above.
 
 ## Important implementation notes
 
 - The API scopes workspace access to active memberships and checks the caller’s role for draft writes. Extend the same policy pattern to every workspace-owned resource.
 - `social_tokens` uses Laravel's encrypted cast. Never expose token fields in API resources or logs.
-- Social account connection, post publishing, analytics ingestion, Stripe and PayPal are represented by schema foundations only. Their live integrations require provider credentials, OAuth callback handlers, webhook verification and platform-specific app approvals.
-- Payment webhooks must be signature-verified and idempotent before changing subscription state.
+- Social account connection, post publishing and analytics ingestion are represented by schema foundations only. Their live integrations require provider credentials, OAuth callback handlers and platform-specific app approvals.
+- Stripe/PayPal payment webhooks are signature-verified and idempotent before changing subscription or template-order state.
 - The admin panel is intentionally a small Blade foundation. Add pagination, validation, audit coverage, 2FA and stricter production authorization before launch.
 - Use HTTPS in production. Set `APP_DEBUG=false`, a strong `APP_KEY`, secure cookies and a production mail provider.
 - Consider a separate `workspace_id` scope and policies for every new customer-owned model. Never trust a workspace ID supplied by the client without checking membership.
@@ -200,6 +267,5 @@ The Flutter API covers customer workflows. Staff approvals and Google/Facebook s
 1. Workspace switching and member invitations.
 2. Social OAuth adapters for Meta, Google/YouTube and TikTok.
 3. Post media upload, scheduling and queued publishing.
-4. Stripe and PayPal checkout/webhook adapters.
-5. Analytics ingestion and reporting.
-6. Provider-backed subscription renewals and invoicing.
+4. Analytics ingestion and reporting.
+5. Customer billing portal (cancel/change card) and invoicing.

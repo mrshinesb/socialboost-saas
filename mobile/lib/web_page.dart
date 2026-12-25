@@ -176,3 +176,82 @@ class _WebPageState extends State<_WebPage> {
     ),
   );
 }
+
+/// Opens a hosted Stripe/PayPal checkout. Returns true when the provider
+/// redirects back to the site with ?payment=success (or the PayPal
+/// template return page), false on cancel/close. Note: Apple Pay /
+/// Google Pay wallets may not appear inside a WebView; cards and PayPal
+/// balance work.
+Future<bool> openCheckout(BuildContext context, Uri uri) async {
+  if (uri.scheme != 'https') {
+    notice(context, 'This payment page is unavailable in the app.');
+    return false;
+  }
+  final result = await Navigator.push<bool>(
+    context,
+    MaterialPageRoute(builder: (_) => _CheckoutPage(uri: uri)),
+  );
+  return result ?? false;
+}
+
+class _CheckoutPage extends StatefulWidget {
+  const _CheckoutPage({required this.uri});
+  final Uri uri;
+
+  @override
+  State<_CheckoutPage> createState() => _CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<_CheckoutPage> {
+  late final WebViewController _controller;
+  int _progress = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            final payment = uri?.queryParameters['payment'];
+            if (payment == 'success' || payment == 'cancelled') {
+              if (mounted) Navigator.pop(context, payment == 'success');
+              return NavigationDecision.prevent;
+            }
+            if (uri != null &&
+                uri.path.contains('/templates/payment/paypal/return')) {
+              // Let the server capture the order, then close on the
+              // templates page it redirects to (payment=saved flow).
+              return NavigationDecision.navigate;
+            }
+            if (uri != null &&
+                uri.path.endsWith('/dashboard/templates') &&
+                request.isMainFrame) {
+              if (mounted) Navigator.pop(context, true);
+              return NavigationDecision.prevent;
+            }
+            return uri?.scheme == 'https' || request.url == 'about:blank'
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
+          onProgress: (progress) {
+            if (mounted) setState(() => _progress = progress);
+          },
+        ),
+      )
+      ..loadRequest(widget.uri);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Checkout')),
+    body: Stack(
+      children: [
+        WebViewWidget(controller: _controller),
+        if (_progress < 100) LinearProgressIndicator(value: _progress / 100),
+      ],
+    ),
+  );
+}
