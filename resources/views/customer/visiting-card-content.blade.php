@@ -12,5 +12,5 @@
     @if($page->website)
         <a class="visiting-ram__website" href="{{ $page->website }}" rel="noopener noreferrer">{{ $page->website }}</a>
     @endif
-    <p class="visiting-ram__tagline">Learn together. Grow together.</p>
+    <p class="visiting-ram__tagline">{{ $page->tagline ?: 'Learn together. Grow together.' }}</p>
 </article>
