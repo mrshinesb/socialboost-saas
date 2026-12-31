@@ -29,12 +29,20 @@ Future<bool> editProfile(
             'Headline',
             (v) => data['headline'] = v,
             value: page['headline'],
+            required: true,
           ),
-          field('Bio', (v) => data['bio'] = v, value: page['bio'], lines: 4),
+          field(
+            'Bio',
+            (v) => data['bio'] = v,
+            value: page['bio'],
+            lines: 4,
+            required: true,
+          ),
           field(
             'Location',
             (v) => data['location'] = v,
             value: page['location'],
+            required: true,
           ),
           field(
             'Website',
