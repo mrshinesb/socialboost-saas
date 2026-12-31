@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,70 +36,19 @@ class _VisitingCardState extends State<VisitingCard> {
     final api = widget.api;
     final page = widget.page;
     final url = page['visiting_card_url'] as String?;
-    final name = textValue(page['display_name']);
     final style = PersonalTemplateStyle.forId(_template);
     final gradientEnd = style.gradientEnd;
     return Scaffold(
       appBar: AppBar(title: const Text('Visiting Card')),
       body: ScreenList(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: style.background,
-              gradient: gradientEnd != null
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [style.background, gradientEnd],
-                    )
-                  : null,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: style.border),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: style.foreground, height: 1.4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Image.asset(
-                        'assets/cloudfolio-mark.webp',
-                        width: 44,
-                        height: 44,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: style.headingFamily,
-                      ),
-                    ),
-                    if (textValue(page['headline']).isNotEmpty)
-                      Text(textValue(page['headline'])),
-                    if (textValue(page['location']).isNotEmpty)
-                      Text(textValue(page['location'])),
-                    if (textValue(page['bio']).isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(textValue(page['bio'])),
-                    ],
-                    if (textValue(page['website']).isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      SelectableText(textValue(page['website'])),
-                    ],
-                  ],
+          _template == 'midnight'
+              ? _RamBlackGoldCard(page: page)
+              : _StandardVisitingCard(
+                  page: page,
+                  style: style,
+                  gradientEnd: gradientEnd,
                 ),
-              ),
-            ),
-          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -343,6 +294,238 @@ Future<bool> _editEntry(BuildContext context, Api api, [Json? entry]) {
       },
     ),
   );
+}
+
+class _StandardVisitingCard extends StatelessWidget {
+  const _StandardVisitingCard({
+    required this.page,
+    required this.style,
+    this.gradientEnd,
+  });
+  final Json page;
+  final PersonalTemplateStyle style;
+  final Color? gradientEnd;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: style.background,
+      gradient: gradientEnd != null
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [style.background, gradientEnd!],
+            )
+          : null,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: style.border),
+    ),
+    padding: const EdgeInsets.all(24),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(color: style.foreground, height: 1.4),
+      child: _CardDetails(page: page, style: style),
+    ),
+  );
+}
+
+class _RamBlackGoldCard extends StatelessWidget {
+  const _RamBlackGoldCard({required this.page});
+  final Json page;
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = Color(0xffd9b43a);
+    const white = Color(0xfff7f7f7);
+    final name = textValue(page['display_name']).toUpperCase();
+    final headline = textValue(page['headline']);
+    final location = textValue(page['location']);
+    final bio = textValue(page['bio']);
+    final website = textValue(page['website']);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: CustomPaint(
+        painter: _GoldArcPainter(gold),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Color(0xff090909),
+            border: Border(left: BorderSide(color: gold, width: 4)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: gold,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Text(
+                      'R',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w900,
+                        height: .9,
+                      ),
+                    ),
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: Text(
+                        's',
+                        style: TextStyle(
+                          color: white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              Text(
+                name,
+                style: const TextStyle(
+                  color: white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.3,
+                ),
+              ),
+              if (headline.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  headline,
+                  style: const TextStyle(
+                    color: gold,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              if (bio.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  bio,
+                  style: const TextStyle(
+                    color: white,
+                    fontSize: 15,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              Container(height: 2, width: 190, color: gold),
+              const SizedBox(height: 18),
+              const Text(
+                'SB GLOBAL  •  Quantix ERP  •  CloudFolio',
+                style: TextStyle(
+                  color: white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (location.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  location,
+                  style: const TextStyle(color: white, fontSize: 15),
+                ),
+              ],
+              if (website.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SelectableText(
+                  website,
+                  style: const TextStyle(color: white, fontSize: 14),
+                ),
+              ],
+              const SizedBox(height: 16),
+              const Text(
+                'Learn together. Grow together.',
+                style: TextStyle(color: gold, fontSize: 15),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardDetails extends StatelessWidget {
+  const _CardDetails({required this.page, required this.style});
+  final Json page;
+  final PersonalTemplateStyle style;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Image.asset(
+          'assets/cloudfolio-mark.webp',
+          width: 44,
+          height: 44,
+        ),
+      ),
+      const SizedBox(height: 14),
+      Text(
+        textValue(page['display_name']),
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          fontFamily: style.headingFamily,
+        ),
+      ),
+      if (textValue(page['headline']).isNotEmpty)
+        Text(textValue(page['headline'])),
+      if (textValue(page['location']).isNotEmpty)
+        Text(textValue(page['location'])),
+      if (textValue(page['bio']).isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(textValue(page['bio'])),
+      ],
+      if (textValue(page['website']).isNotEmpty) ...[
+        const SizedBox(height: 12),
+        SelectableText(textValue(page['website'])),
+      ],
+    ],
+  );
+}
+
+class _GoldArcPainter extends CustomPainter {
+  const _GoldArcPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(size.width + 12, -8), radius: 150),
+      math.pi * .45,
+      math.pi * .75,
+      false,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoldArcPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _WikiArticle extends StatefulWidget {
