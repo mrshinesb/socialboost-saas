@@ -76,9 +76,9 @@ class PageController extends Controller
         $page = $this->page($request);
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:120'],
-            'headline' => ['nullable', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:700'],
-            'location' => ['nullable', 'string', 'max:150'],
+            'headline' => ['required', 'string', 'max:120'],
+            'bio' => ['required', 'string', 'max:700'],
+            'location' => ['required', 'string', 'max:150'],
             'website' => ['nullable', 'url:http,https', 'max:500'],
             'public_language' => ['nullable', Rule::in(array_keys(Region::LANGUAGES))],
             'published' => ['boolean'],
