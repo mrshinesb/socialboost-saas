@@ -45,6 +45,29 @@ Future<bool> editProfile(
             required: true,
           ),
           field(
+            'Address',
+            (v) => data['address'] = v,
+            value: page['address'],
+            required: true,
+          ),
+          field(
+            'Mobile number',
+            (v) => data['phone'] = v,
+            value: page['phone'],
+            required: true,
+            keyboard: TextInputType.phone,
+          ),
+          field(
+            'Brand line',
+            (v) => data['brand_line'] = v,
+            value: page['brand_line'],
+          ),
+          field(
+            'Card tagline',
+            (v) => data['tagline'] = v,
+            value: page['tagline'],
+          ),
+          field(
             'Website',
             (v) => data['website'] = v,
             value: page['website'],
