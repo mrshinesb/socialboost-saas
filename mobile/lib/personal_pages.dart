@@ -31,13 +31,31 @@ class VisitingCard extends StatefulWidget {
 }
 
 class _VisitingCardState extends State<VisitingCard> {
+  bool _showBack = false;
+
   @override
   Widget build(BuildContext context) {
     final api = widget.api;
     final page = widget.page;
     final url = page['visiting_card_url'] as String?;
     return Scaffold(
-      appBar: AppBar(title: const Text('Visiting Card')),
+      appBar: AppBar(
+        title: const Text('Visiting Card'),
+        actions: [
+          IconButton(
+            tooltip: 'Print or save as PDF',
+            onPressed: url == null
+                ? null
+                : () => openWebPage(
+                    context,
+                    api,
+                    Uri.tryParse(url),
+                    'Print visiting card',
+                  ),
+            icon: const Icon(Icons.print_outlined),
+          ),
+        ],
+      ),
       body: ScreenList(
         children: [
           AspectRatio(
@@ -45,8 +63,19 @@ class _VisitingCardState extends State<VisitingCard> {
             child: FittedBox(
               alignment: Alignment.topLeft,
               fit: BoxFit.contain,
-              child: _RamBlackGoldCard(page: page),
+              child: _RamBlackGoldCard(page: page, back: _showBack),
             ),
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Front')),
+              ButtonSegment(value: true, label: Text('Back')),
+            ],
+            selected: {_showBack},
+            onSelectionChanged: (selection) {
+              setState(() => _showBack = selection.first);
+            },
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -60,9 +89,13 @@ class _VisitingCardState extends State<VisitingCard> {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Edit profile details'),
+                child: const Text('Edit card details'),
               ),
             ],
+          ),
+          Text(
+            'Edit card details updates the same public card shown here. Front and back use the same required profile fields.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
           if (url == null)
@@ -313,8 +346,9 @@ class _StandardVisitingCard extends StatelessWidget {
 }
 
 class _RamBlackGoldCard extends StatelessWidget {
-  const _RamBlackGoldCard({required this.page});
+  const _RamBlackGoldCard({required this.page, this.back = false});
   final Json page;
+  final bool back;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +367,17 @@ class _RamBlackGoldCard extends StatelessWidget {
     final tagline = textValue(page['tagline']).isEmpty
         ? 'Learn together. Grow together.'
         : textValue(page['tagline']);
+
+    if (back) {
+      return _RamBlackGoldCardBack(
+        address: address,
+        brands: brands,
+        location: location,
+        phone: phone,
+        tagline: tagline,
+        website: website,
+      );
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
@@ -468,6 +513,91 @@ class _RamBlackGoldCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RamBlackGoldCardBack extends StatelessWidget {
+  const _RamBlackGoldCardBack({
+    required this.address,
+    required this.brands,
+    required this.location,
+    required this.phone,
+    required this.tagline,
+    required this.website,
+  });
+
+  final String address;
+  final String brands;
+  final String location;
+  final String phone;
+  final String tagline;
+  final String website;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: CustomPaint(
+      painter: const _GoldArcPainter(Color(0xffd9b43a)),
+      child: Container(
+        width: 800,
+        height: 450,
+        color: const Color(0xff090909),
+        padding: const EdgeInsets.fromLTRB(58, 52, 58, 42),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'CONTACT',
+              style: TextStyle(
+                color: Color(0xffd9b43a),
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 4,
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  brands,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xfff7f7f7),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final value in [phone, address, location, website])
+                  if (value.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xfff7f7f7),
+                          fontSize: 20,
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+            Text(
+              tagline,
+              style: const TextStyle(
+                color: Color(0xffd9b43a),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _CardDetails extends StatelessWidget {
