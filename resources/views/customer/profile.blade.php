@@ -6,9 +6,9 @@
             @csrf @method('PUT')
             <h2>{{ $page->cafe() ? __('Café profile') : __('Profile settings') }}</h2>
             <label>{{ $page->cafe() ? __('Shop name') : __('Display name') }}<input required name="display_name" maxlength="120" value="{{ old('display_name', $page->display_name) }}"></label>
-            <label>{{ $page->cafe() ? __('Opening hours') : __('Professional headline') }}<input name="headline" maxlength="120" value="{{ old('headline', $page->headline) }}"></label>
-            <label>{{ __('About') }}<textarea name="bio" maxlength="700" rows="4">{{ old('bio', $page->bio) }}</textarea></label>
-            <label>{{ $page->cafe() ? __('Shop address') : __('Location') }}<input name="location" value="{{ old('location', $page->location) }}" maxlength="150"></label>
+            <label>{{ $page->cafe() ? __('Opening hours') : __('Professional headline') }}<input required name="headline" maxlength="120" value="{{ old('headline', $page->headline) }}"></label>
+            <label>{{ __('About') }}<textarea required name="bio" maxlength="700" rows="4">{{ old('bio', $page->bio) }}</textarea></label>
+            <label>{{ $page->cafe() ? __('Shop address') : __('Location') }}<input required name="location" value="{{ old('location', $page->location) }}" maxlength="150"></label>
             <label>{{ __('Website') }}<input name="website" type="url" value="{{ old('website', $page->website) }}" placeholder="https://"></label>
             <label>{{ __('Public profile language') }}
                 <select name="public_language" aria-describedby="public-language-help">
