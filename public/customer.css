@@ -281,3 +281,19 @@ label select{margin-top:6px;display:block;width:100%}
 }
 .visiting-card--midnight .personal-template-picker,
 .visiting-card--midnight > p { color: #f7f7f7; }
+
+/* The default studio visiting-card template uses the Ram black-and-gold design. */
+.visiting-card--studio { --vc-gold:#d9b43a; max-width:760px; background:#090909; color:#f7f7f7; }
+.visiting-card--studio article.visiting-ram { position:relative; overflow:hidden; min-height:470px; padding:clamp(28px,6vw,58px); border:0; border-left:4px solid var(--vc-gold); border-radius:3px; background:#090909; color:#f7f7f7; box-shadow:0 20px 70px #0008; }
+.visiting-card--studio .visiting-ram__arc { position:absolute; width:300px; height:300px; right:-150px; top:-150px; border:2px solid var(--vc-gold); border-radius:50%; }
+.visiting-card--studio .visiting-ram__logo { display:grid; place-items:center; position:relative; width:62px; height:62px; border-radius:14px; background:var(--vc-gold); color:#090909; font-size:43px; font-weight:900; line-height:.8; }
+.visiting-card--studio .visiting-ram__logo b { position:absolute; right:10px; bottom:10px; color:#f7f7f7; font-size:23px; line-height:.8; }
+.visiting-card--studio .visiting-ram h1 { position:relative; margin:30px 0 8px; color:#f7f7f7; font-size:clamp(34px,7vw,62px); font-weight:900; letter-spacing:.03em; line-height:1; }
+.visiting-card--studio .visiting-ram__headline { color:var(--vc-gold); font-size:clamp(17px,3vw,24px); font-weight:750; }
+.visiting-card--studio .visiting-ram__bio { max-width:58ch; margin-top:14px!important; color:#f7f7f7!important; line-height:1.5; white-space:pre-wrap; }
+.visiting-card--studio .visiting-ram__rule { width:min(58%,320px); height:3px; margin:28px 0 20px; background:var(--vc-gold); }
+.visiting-card--studio .visiting-ram__brands { color:#f7f7f7; font-weight:800; }
+.visiting-card--studio .visiting-ram__brands span { color:var(--vc-gold); padding:0 5px; }
+.visiting-card--studio .visiting-ram__location { margin-top:12px!important; color:#f7f7f7!important; }
+.visiting-card--studio .visiting-ram__website { display:inline-block; margin-top:8px; color:#f7f7f7; font-weight:500; }
+.visiting-card--studio .visiting-ram__tagline { margin-top:18px!important; color:var(--vc-gold)!important; font-size:17px; }
