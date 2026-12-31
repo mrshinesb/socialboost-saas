@@ -91,7 +91,17 @@ class _CloudFolioState extends State<CloudFolio> {
     await _storage.write(key: _tokenKey, value: token);
     if (!mounted) return;
     widget.api.token = token;
-    setState(() => _session = session);
+
+    // Registration responses can omit the current verification state. Fetch
+    // the canonical session after adopting the token so new accounts always
+    // redirect to the verification-code screen before entering the app.
+    var current = session;
+    if (!session.containsKey('user') ||
+        !session.containsKey('verification_required')) {
+      final status = await widget.api.object('/auth/status');
+      current = {...status, 'token': token};
+    }
+    if (mounted) setState(() => _session = current);
   }
 
   Future<void> _reload() async {
