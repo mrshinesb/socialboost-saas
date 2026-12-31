@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+// The standard card renderer remains available for future template variants.
+// ignore_for_file: unused_element
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -28,27 +31,16 @@ class VisitingCard extends StatefulWidget {
 }
 
 class _VisitingCardState extends State<VisitingCard> {
-  late String _template =
-      widget.page['visiting_card_template'] as String? ?? 'studio';
-
   @override
   Widget build(BuildContext context) {
     final api = widget.api;
     final page = widget.page;
     final url = page['visiting_card_url'] as String?;
-    final style = PersonalTemplateStyle.forId(_template);
-    final gradientEnd = style.gradientEnd;
     return Scaffold(
       appBar: AppBar(title: const Text('Visiting Card')),
       body: ScreenList(
         children: [
-          _template == 'midnight'
-              ? _RamBlackGoldCard(page: page)
-              : _StandardVisitingCard(
-                  page: page,
-                  style: style,
-                  gradientEnd: gradientEnd,
-                ),
+          _RamBlackGoldCard(page: page),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -57,10 +49,7 @@ class _VisitingCardState extends State<VisitingCard> {
               PersonalTemplateButton(
                 api: api,
                 kind: 'visiting-card',
-                onSelected: (template) {
-                  setState(() => _template = template);
-                  widget.onTemplateChanged(template);
-                },
+                onSelected: widget.onTemplateChanged,
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
@@ -297,26 +286,14 @@ Future<bool> _editEntry(BuildContext context, Api api, [Json? entry]) {
 }
 
 class _StandardVisitingCard extends StatelessWidget {
-  const _StandardVisitingCard({
-    required this.page,
-    required this.style,
-    this.gradientEnd,
-  });
+  const _StandardVisitingCard({required this.page, required this.style});
   final Json page;
   final PersonalTemplateStyle style;
-  final Color? gradientEnd;
 
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: style.background,
-      gradient: gradientEnd != null
-          ? LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [style.background, gradientEnd!],
-            )
-          : null,
       borderRadius: BorderRadius.circular(24),
       border: Border.all(color: style.border),
     ),
