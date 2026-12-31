@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'ui.dart';
+import 'web_page.dart';
 
 class SignIn extends StatelessWidget {
   const SignIn({super.key, required this.api, required this.adopt});
@@ -15,95 +17,300 @@ class SignIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final credentials = <String, dynamic>{'device_name': 'CloudFolio Mobile'};
-    return Scaffold(
-      body: SafeArea(
-        child: ScreenList(
-          maxWidth: 480,
-          children: [
-            const SizedBox(height: 16),
-            const AccountBanner(
-              subtitle: 'Create and share your personal pages.',
+    return _AuthShell(
+      title: 'Sign in',
+      icon: Icons.fingerprint,
+      heading: 'CLOUDFOLIO',
+      child: _LoginForm(api: api, adopt: adopt, credentials: credentials),
+      footer: Column(
+        children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text("Don't have an account? "),
+              ),
+              TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => Registration(api: api, adopt: adopt),
+                  ),
+                ),
+                child: const Text('Create an account'),
+              ),
+            ],
+          ),
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => ForgotPassword(api: api)),
             ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+            child: const Text('Forgot password?'),
+          ),
+          TextButton(
+            onPressed: () => openWebPage(
+              context,
+              api,
+              api.base.resolve('/privacy-policy'),
+              'Privacy policy',
+            ),
+            child: const Text('Privacy policy'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ForgotPassword extends StatefulWidget {
+  const ForgotPassword({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<ForgotPassword> createState() => _ForgotPasswordState();
+}
+
+class _ForgotPasswordState extends State<ForgotPassword> {
+  final _form = GlobalKey<FormState>();
+  String _email = '';
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _send() async {
+    if (!_form.currentState!.validate()) return;
+    _form.currentState!.save();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final response = await widget.api.object(
+        '/auth/forgot-password',
+        method: 'POST',
+        body: {'email': _email},
+      );
+      if (mounted) notice(context, textValue(response['message']));
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthShell(
+    title: 'Forgot password',
+    icon: Icons.lock_reset,
+    heading: 'Reset your password',
+    child: Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Enter your email and we will send you a reset link.'),
+          const SizedBox(height: 24),
+          field(
+            'Email',
+            (value) => _email = value,
+            required: true,
+            keyboard: TextInputType.emailAddress,
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          FilledButton(
+            onPressed: _busy ? null : _send,
+            child: Text(_busy ? 'PLEASE WAIT...' : 'SEND RESET LINK'),
+          ),
+        ],
+      ),
+    ),
+    footer: TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Back to sign in'),
+    ),
+  );
+}
+
+class _AuthShell extends StatelessWidget {
+  const _AuthShell({
+    required this.title,
+    required this.icon,
+    required this.heading,
+    required this.child,
+    required this.footer,
+  });
+  final String title;
+  final IconData icon;
+  final String heading;
+  final Widget child;
+  final Widget footer;
+
+  Widget build(BuildContext context) => Scaffold(
+    extendBodyBehindAppBar: true,
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      title: Text(title),
+    ),
+    body: Stack(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 220,
+          child: CustomPaint(painter: _AuthWavePainter(.25)),
+        ),
+        SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 76, 24, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Heading('Sign in'),
-                    _LoginForm(
-                      api: api,
-                      adopt: adopt,
-                      credentials: credentials,
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: violet.withValues(alpha: .10),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 70, color: violet),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      heading,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: child,
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => Registration(api: api, adopt: adopt),
-                        ),
-                      ),
-                      child: const Text('Create an account'),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      children: [
-                        TextButton(
-                          onPressed: () => _recover(
-                            context,
-                            'Forgot password?',
-                            '/auth/forgot-password',
-                          ),
-                          child: const Text('Forgot password?'),
-                        ),
-                        TextButton(
-                          onPressed: () => _recover(
-                            context,
-                            'Forgot username?',
-                            '/auth/forgot-username',
-                          ),
-                          child: const Text('Forgot username?'),
-                        ),
-                      ],
-                    ),
+                    footer,
                   ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
-    );
+      ],
+    ),
+  );
+}
+
+class _AuthWavePainter extends CustomPainter {
+  _AuthWavePainter(this.value);
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..moveTo(0, size.height * .8);
+    for (double x = 0; x <= size.width; x++) {
+      path.lineTo(
+        x,
+        size.height * .8 +
+            math.sin((x / size.width * 2 * math.pi) + value * 2 * math.pi) * 10,
+      );
+    }
+    path
+      ..lineTo(size.width, 0)
+      ..lineTo(0, 0)
+      ..close();
+    canvas.drawPath(path, Paint()..color = violet.withValues(alpha: .22));
   }
 
-  Future<void> _recover(BuildContext context, String title, String path) async {
-    var email = '';
-    Json? response;
-    final sent = await edit(
-      context,
-      Editor(
-        title: title,
-        label: 'Send email',
-        content: field(
-          'Email',
-          (value) => email = value,
-          required: true,
-          keyboard: TextInputType.emailAddress,
-        ),
-        save: () async => response = await api.object(
-          path,
-          method: 'POST',
-          body: {'email': email},
-        ),
-      ),
-    );
-    if (context.mounted && sent) {
-      notice(context, textValue(response?['message']));
+  @override
+  bool shouldRepaint(covariant _AuthWavePainter oldDelegate) =>
+      oldDelegate.value != value;
+}
+
+class _AuthEditor extends StatefulWidget {
+  const _AuthEditor({
+    required this.title,
+    required this.label,
+    required this.save,
+    required this.content,
+  });
+  final String title;
+  final String label;
+  final Future<void> Function() save;
+  final Widget content;
+
+  @override
+  State<_AuthEditor> createState() => _AuthEditorState();
+}
+
+class _AuthEditorState extends State<_AuthEditor> {
+  final _form = GlobalKey<FormState>();
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    _form.currentState!.save();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.save();
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted)
+        setState(() {
+          _error = error.toString();
+          _busy = false;
+        });
     }
   }
+
+  @override
+  Widget build(BuildContext context) => _AuthShell(
+    title: widget.title,
+    icon: Icons.corporate_fare_outlined,
+    heading: 'Create account',
+    child: Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          widget.content,
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(_busy ? 'PROCESSING...' : widget.label.toUpperCase()),
+          ),
+        ],
+      ),
+    ),
+    footer: TextButton(
+      onPressed: _busy ? null : () => Navigator.pop(context),
+      child: const Text('Already a member? Login here'),
+    ),
+  );
 }
 
 class AccountBanner extends StatelessWidget {
@@ -331,7 +538,7 @@ class _RegistrationState extends State<Registration> {
         );
       }
       _data['plan_id'] ??= plans.first['id'];
-      return Editor(
+      return _AuthEditor(
         title: 'Create an account',
         label: 'Create account',
         save: _register,
