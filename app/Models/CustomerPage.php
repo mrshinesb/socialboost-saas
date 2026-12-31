@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomerPage extends Model
 {
-    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'public_language', 'published'];
+    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'address', 'phone', 'brand_line', 'tagline', 'public_language', 'published'];
 
     protected static function booted(): void
     {
