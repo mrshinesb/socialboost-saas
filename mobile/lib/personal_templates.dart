@@ -22,11 +22,10 @@ class PersonalTemplateStyle {
 
   static const styles = {
     'studio': PersonalTemplateStyle(
-      background: Color(0xffece6ff),
-      foreground: Color(0xff181632),
-      accent: Color(0xff4934c5),
-      border: Color(0xffe4def4),
-      gradientEnd: Color(0xffddf5e9),
+      background: Color(0xff090909),
+      foreground: Color(0xfff7f7f7),
+      accent: Color(0xffd9b43a),
+      border: Color(0xffd9b43a),
     ),
     'midnight': PersonalTemplateStyle(
       background: Color(0xff090909),
