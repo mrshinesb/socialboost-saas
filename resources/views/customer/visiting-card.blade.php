@@ -11,7 +11,15 @@
 <body class="visiting-page">
 <main class="wrap cf-enter visiting-card visiting-card--{{ $page->personalTemplate('visiting-card') }}">
     <div class="visiting-page-actions">
-        <button type="button" class="secondary" onclick="window.print()">{{ __('Print / Save PDF') }}</button>
+        <label class="visiting-print-size">
+                <span class="sr-only">{{ __('Paper size') }}</span>
+                <select id="visiting-print-paper" aria-label="{{ __('Paper size') }}">
+                    <option value="a4">{{ __('A4 landscape') }}</option>
+                    <option value="a5">{{ __('A5 landscape') }}</option>
+                    <option value="letter">{{ __('Letter landscape') }}</option>
+                </select>
+            </label>
+            <button type="button" class="secondary" onclick="printVisitingCardSheet()">{{ __('Print front + back') }}</button>
         <button type="button" class="secondary" onclick="shareVisitingCard()">{{ __('Share') }}</button>
     </div>
     <div class="visiting-card-sides">
