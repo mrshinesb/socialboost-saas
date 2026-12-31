@@ -9,6 +9,10 @@
             <label>{{ $page->cafe() ? __('Opening hours') : __('Professional headline') }}<input required name="headline" maxlength="120" value="{{ old('headline', $page->headline) }}"></label>
             <label>{{ __('About') }}<textarea required name="bio" maxlength="700" rows="4">{{ old('bio', $page->bio) }}</textarea></label>
             <label>{{ $page->cafe() ? __('Shop address') : __('Location') }}<input required name="location" value="{{ old('location', $page->location) }}" maxlength="150"></label>
+            <label>{{ __('Address') }}<input required name="address" maxlength="255" value="{{ old('address', $page->address) }}"></label>
+            <label>{{ __('Mobile number') }}<input required name="phone" type="tel" maxlength="40" value="{{ old('phone', $page->phone) }}"></label>
+            <label>{{ __('Brand line') }}<input name="brand_line" maxlength="255" value="{{ old('brand_line', $page->brand_line ?: 'SB GLOBAL • Quantix ERP • CloudFolio') }}"></label>
+            <label>{{ __('Card tagline') }}<input name="tagline" maxlength="255" value="{{ old('tagline', $page->tagline ?: 'Learn together. Grow together.') }}"></label>
             <label>{{ __('Website') }}<input name="website" type="url" value="{{ old('website', $page->website) }}" placeholder="https://"></label>
             <label>{{ __('Public profile language') }}
                 <select name="public_language" aria-describedby="public-language-help">
