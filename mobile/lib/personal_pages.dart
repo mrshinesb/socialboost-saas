@@ -40,7 +40,14 @@ class _VisitingCardState extends State<VisitingCard> {
       appBar: AppBar(title: const Text('Visiting Card')),
       body: ScreenList(
         children: [
-          _RamBlackGoldCard(page: page),
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: FittedBox(
+              alignment: Alignment.topLeft,
+              fit: BoxFit.contain,
+              child: _RamBlackGoldCard(page: page),
+            ),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -316,119 +323,146 @@ class _RamBlackGoldCard extends StatelessWidget {
     final name = textValue(page['display_name']).toUpperCase();
     final headline = textValue(page['headline']);
     final location = textValue(page['location']);
+    final address = textValue(page['address']);
+    final phone = textValue(page['phone']);
     final bio = textValue(page['bio']);
     final website = textValue(page['website']);
+    final brands = textValue(page['brand_line']).isEmpty
+        ? 'SB GLOBAL  •  Quantix ERP  •  CloudFolio'
+        : textValue(page['brand_line']);
+    final tagline = textValue(page['tagline']).isEmpty
+        ? 'Learn together. Grow together.'
+        : textValue(page['tagline']);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: CustomPaint(
         painter: _GoldArcPainter(gold),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Color(0xff090909),
-            border: Border(left: BorderSide(color: gold, width: 4)),
-          ),
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  color: gold,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    const Text(
-                      'R',
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontSize: 40,
-                        fontWeight: FontWeight.w900,
-                        height: .9,
-                      ),
-                    ),
-                    Positioned(
-                      right: 10,
-                      bottom: 10,
-                      child: Text(
-                        's',
+        child: SizedBox(
+          width: 800,
+          height: 450,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Color(0xff090909),
+              border: Border(left: BorderSide(color: gold, width: 4)),
+            ),
+            padding: const EdgeInsets.fromLTRB(55, 34, 55, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: gold,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Text(
+                        'R',
                         style: TextStyle(
-                          color: white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
+                          color: Colors.black,
+                          fontSize: 40,
+                          fontWeight: FontWeight.w900,
+                          height: .9,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                name,
-                style: const TextStyle(
-                  color: white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.3,
-                ),
-              ),
-              if (headline.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  headline,
-                  style: const TextStyle(
-                    color: gold,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Text(
+                          's',
+                          style: TextStyle(
+                            color: white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-              if (bio.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 20),
                 Text(
-                  bio,
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: white,
-                    fontSize: 15,
-                    height: 1.35,
+                    fontSize: 48,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.3,
                   ),
                 ),
-              ],
-              const SizedBox(height: 24),
-              Container(height: 2, width: 190, color: gold),
-              const SizedBox(height: 18),
-              const Text(
-                'SB GLOBAL  •  Quantix ERP  •  CloudFolio',
-                style: TextStyle(
-                  color: white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (location.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                if (headline.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    headline,
+                    style: const TextStyle(
+                      color: gold,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                if (bio.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    bio,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: white,
+                      fontSize: 18,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Container(height: 2, width: 350, color: gold),
+                const SizedBox(height: 13),
                 Text(
-                  location,
-                  style: const TextStyle(color: white, fontSize: 15),
+                  brands,
+                  style: const TextStyle(
+                    color: white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (address.isNotEmpty || location.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    [
+                      address,
+                      location,
+                    ].where((value) => value.isNotEmpty).join('  •  '),
+                    style: const TextStyle(color: white, fontSize: 18),
+                  ),
+                ],
+                if (phone.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    phone,
+                    style: const TextStyle(color: white, fontSize: 17),
+                  ),
+                ],
+                if (website.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    website,
+                    maxLines: 1,
+                    style: const TextStyle(color: white, fontSize: 17),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  tagline,
+                  style: const TextStyle(color: gold, fontSize: 18),
                 ),
               ],
-              if (website.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SelectableText(
-                  website,
-                  style: const TextStyle(color: white, fontSize: 14),
-                ),
-              ],
-              const SizedBox(height: 16),
-              const Text(
-                'Learn together. Grow together.',
-                style: TextStyle(color: gold, fontSize: 15),
-              ),
-            ],
+            ),
           ),
         ),
       ),
