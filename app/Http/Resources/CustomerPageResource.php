@@ -12,7 +12,7 @@ class CustomerPageResource extends JsonResource
     {
         $personal = $this->category === 'personal';
 
-        return $this->only(['id', 'category', 'display_name', 'headline', 'bio', 'location', 'website', 'public_language']) + [
+        return $this->only(['id', 'category', 'display_name', 'headline', 'bio', 'location', 'address', 'phone', 'brand_line', 'tagline', 'website', 'public_language']) + [
             'published' => (bool) $this->published,
             'template_id' => $this->page_template_id,
             'public_url' => $this->publicUrl(),
