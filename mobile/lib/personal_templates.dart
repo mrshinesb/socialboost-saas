@@ -29,11 +29,10 @@ class PersonalTemplateStyle {
       gradientEnd: Color(0xffddf5e9),
     ),
     'midnight': PersonalTemplateStyle(
-      background: Color(0xff101827),
-      foreground: Color(0xfff2f7ff),
-      accent: Color(0xffa6f3cc),
-      border: Color(0xff344358),
-      gradientEnd: Color(0xff10291f),
+      background: Color(0xff090909),
+      foreground: Color(0xfff7f7f7),
+      accent: Color(0xffd9b43a),
+      border: Color(0xffd9b43a),
     ),
     'paper': PersonalTemplateStyle(
       background: Color(0xfff6ead8),
