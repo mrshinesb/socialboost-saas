@@ -58,6 +58,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
     Route::prefix('dashboard')->middleware(RequirePersonalCustomer::class)->group(function () {
         Route::get('/visiting-card', [VisitingCardController::class, 'manage'])->name('visiting-card.manage');
+        Route::put('/visiting-card/artwork', [VisitingCardController::class, 'updateArtwork'])
+            ->middleware('throttle:20,1,visiting-card-artwork')->name('visiting-card.artwork.update');
         Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
         Route::get('/visiting-card/preview-qr.png', [VisitingCardController::class, 'previewQr'])->name('visiting-card.preview-qr');
         Route::get('/wiki', [WikiPageController::class, 'manage'])->name('wiki.manage');

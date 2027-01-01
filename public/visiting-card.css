@@ -1,0 +1,80 @@
+.cf-card-page { background: #fff; }
+.cf-card-public { max-width: 546px; padding-block: 16px; }
+.cf-card-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 12px; }
+.cf-card-workspace { display: grid; grid-template-columns: minmax(0, 546px) minmax(260px, 1fr); align-items: start; gap: 24px; }
+.cf-card-editor input[type=file] { margin-block: 4px; padding: 8px; }
+.cf-card-editor [data-reset-photo] { margin-top: 4px; }
+.cf-card-editor button:disabled { opacity: .55; cursor: default; }
+.cf-card-sheet {
+    container-type: inline-size;
+    width: 100%;
+    max-width: 546px;
+    margin-inline: auto;
+    padding: 12px 14px 20px;
+    background: white;
+    color: #191a21;
+}
+.cf-card-side + .cf-card-side { margin-top: 22px; }
+.cf-card-side-label { margin: 0 0 10px; font-size: 18px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+.cf-card-face {
+    --card-gold: #d9b43a;
+    box-sizing: border-box;
+    background: #090909;
+    color: #f7f7f7;
+    border-radius: 8px;
+    aspect-ratio: 16 / 9;
+    padding: 4.25cqw 6.9cqw 3.5cqw;
+    overflow: hidden;
+    font-size: 2.15cqw;
+    line-height: 1.18;
+}
+.cf-card-face p { margin: .65cqw 0 0; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-card-front { border-left: max(1px, .5cqw) solid var(--card-gold); }
+.cf-card-front h3 { margin: 2.1cqw 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 6cqw; font-weight: 900; line-height: 1.05; text-transform: uppercase; }
+.cf-card-face .cf-card-role { color: var(--card-gold); font-size: 2.75cqw; font-weight: 700; }
+.cf-card-face .cf-card-bio { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.cf-card-face hr { width: 44cqw; height: max(1px, .25cqw); margin: 1.45cqw 0 1.1cqw; border: 0; background: var(--card-gold); }
+.cf-card-brands { font-weight: 800; }
+.cf-card-face .cf-card-tagline { color: var(--card-gold); margin-top: 1.2cqw; }
+.cf-card-back { display: grid; grid-template-columns: minmax(0, 1fr) 22.5cqw; gap: 3.75cqw; align-items: center; padding: 6.5cqw 7.25cqw 5.25cqw; }
+.cf-card-contact { height: 100%; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; font-size: 2.5cqw; }
+.cf-card-face .cf-card-contact-label { color: var(--card-gold); font-weight: 800; text-transform: uppercase; letter-spacing: .45cqw; }
+.cf-card-contact .cf-card-brands { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-bottom: 1.75cqw; }
+.cf-card-photo { aspect-ratio: 1; overflow: hidden; }
+.cf-card-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cf-card-photo--front { width: 7.25cqw; border-radius: 50%; }
+.cf-card-photo--back { width: 22.5cqw; }
+.cf-card-photo.is-qr { background: white; }
+.cf-card-photo.is-qr img { object-fit: contain; padding: 7%; image-rendering: pixelated; }
+.cf-card-photo--front.is-qr img { padding: 16%; }
+.cf-card-sheet-qr { display: block; margin: 22px auto 0; padding: 9px; background: #a8dc83; image-rendering: pixelated; }
+@media (max-width: 780px) {
+    .cf-card-workspace { grid-template-columns: minmax(0, 1fr); }
+    .visiting-manage-heading { align-items: flex-start; flex-wrap: wrap; }
+}
+@page { size: A4 portrait; margin: 10mm; }
+@media print {
+    body:has(.cf-card-sheet) :not(.cf-card-sheet, .cf-card-sheet *, :has(.cf-card-sheet)) { display: none !important; }
+    body:has(.cf-card-sheet), body :has(.cf-card-sheet) {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        background: white !important;
+        animation: none !important;
+    }
+    .cf-card-sheet {
+        box-sizing: border-box;
+        width: min(100%, 170mm);
+        max-width: none;
+        margin: 0 auto;
+        padding: 0;
+        break-inside: avoid;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    .cf-card-side + .cf-card-side, .cf-card-sheet-qr { margin-top: 3cqw; }
+    .cf-card-sheet-qr { width: 20cqw; height: auto; padding: 1.6cqw; }
+}

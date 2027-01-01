@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerPage;
 use App\Models\User;
 use App\Services\Region;
+use App\Support\VisitingCardArtwork;
 use Illuminate\Http\Request;
 
 class VisitingCardController extends Controller
@@ -16,6 +17,34 @@ class VisitingCardController extends Controller
             'cardQrUrl' => route('visiting-card.preview-qr'),
         ])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateArtwork(Request $request)
+    {
+        $page = $request->user()->currentPage();
+        abort_unless($page->category === 'personal', 404);
+        $data = $request->validate([
+            'visiting_card_artwork' => ['required', 'array:logo,front,back'],
+            'visiting_card_artwork.*' => ['nullable', 'string', 'max:600000'],
+        ]);
+
+        $changes = $data['visiting_card_artwork'];
+        $uploads = VisitingCardArtwork::normalize(array_filter($changes, fn ($value) => $value !== null));
+        // Apply only edited slots so a web upload does not replace other images.
+        $page->getConnection()->transaction(function () use ($page, $changes, $uploads) {
+            $fresh = $page->newQuery()->lockForUpdate()->findOrFail($page->getKey());
+            $artwork = $fresh->visiting_card_artwork ?? [];
+            foreach ($changes as $slot => $value) {
+                if ($value === null) {
+                    unset($artwork[$slot]);
+                } else {
+                    $artwork[$slot] = $uploads[$slot];
+                }
+            }
+            $fresh->update(['visiting_card_artwork' => $artwork]);
+        });
+
+        return to_route('visiting-card.manage')->with('saved', 'Visiting card photos saved.');
     }
 
     public function show(string $username)

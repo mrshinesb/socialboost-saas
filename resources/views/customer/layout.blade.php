@@ -7,6 +7,7 @@
     <title>@yield('title') · CloudFolio</title>
     <link rel="stylesheet" href="{{ asset('cloudfolio-ui.css') }}">
     <link rel="stylesheet" href="{{ asset('customer.css') }}">
+    @stack('styles')
 </head>
 <body class="cf-shell">
 <header class="site-header">

@@ -1,14 +1,14 @@
-<article class="visiting-ram">
-    <div class="visiting-ram__arc" aria-hidden="true"></div>
+<article class="cf-card-face cf-card-front">
     @include('customer.visiting-card-portrait', ['side' => 'front'])
-    <h1>{{ strtoupper($page->display_name) }}</h1>
-    @if($page->headline)<p class="visiting-ram__headline">{{ $page->headline }}</p>@endif
-    @if($page->bio)<p class="visiting-ram__bio">{{ $page->bio }}</p>@endif
-    <div class="visiting-ram__rule" aria-hidden="true"></div>
-    <p class="visiting-ram__brands">SB GLOBAL <span>•</span> Quantix ERP <span>•</span> CloudFolio</p>
-    @if($page->location)<p class="visiting-ram__location">{{ $page->location }}</p>@endif
-    @if($page->website)
-        <a class="visiting-ram__website" href="{{ $page->website }}" rel="noopener noreferrer">{{ $page->website }}</a>
+    <h3>{{ $page->display_name }}</h3>
+    @if($page->headline)<p class="cf-card-role">{{ $page->headline }}</p>@endif
+    @if($page->bio)<p class="cf-card-bio">{{ $page->bio }}</p>@endif
+    <hr>
+    <p class="cf-card-brands">{{ $page->brand_line ?: 'SB GLOBAL  •  Quantix ERP  •  CloudFolio' }}</p>
+    @if($page->address || $page->location)
+        <p>{{ implode(' • ', array_filter([$page->address, $page->location])) }}</p>
     @endif
-    <p class="visiting-ram__tagline">{{ $page->tagline ?: 'Learn together. Grow together.' }}</p>
+    @if($page->phone)<p>{{ $page->phone }}</p>@endif
+    @if($page->website)<p>{{ $page->website }}</p>@endif
+    <p class="cf-card-tagline">{{ $page->tagline ?: 'Learn together. Grow together.' }}</p>
 </article>

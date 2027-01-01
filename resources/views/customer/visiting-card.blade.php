@@ -5,62 +5,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $page->display_name }} · {{ __('Visiting Card') }}</title>
-    <link rel="stylesheet" href="{{ asset('cloudfolio-ui.css') }}">
-    <link rel="stylesheet" href="{{ asset('customer.css') }}?v=visiting-card-artwork-1">
+    <link rel="stylesheet" href="{{ asset('customer.css') }}">
+    <link rel="stylesheet" href="{{ asset('visiting-card.css') }}">
+    <script defer src="{{ asset('visiting-card.js') }}"></script>
 </head>
-<body class="visiting-page">
-<main class="wrap cf-enter visiting-card visiting-card--{{ $page->personalTemplate('visiting-card') }}">
-    <div class="visiting-page-actions">
-        <label class="visiting-print-size">
-                <span class="sr-only">{{ __('Paper size') }}</span>
-                <select id="visiting-print-paper" aria-label="{{ __('Paper size') }}">
-                    <option value="a4">{{ __('A4 landscape') }}</option>
-                    <option value="a5">{{ __('A5 landscape') }}</option>
-                    <option value="letter">{{ __('Letter landscape') }}</option>
-                </select>
-            </label>
-            <button type="button" class="secondary" onclick="printVisitingCardSheet()">{{ __('Print front + back') }}</button>
-        <button type="button" class="secondary" onclick="shareVisitingCard()">{{ __('Share') }}</button>
+<body class="cf-card-page">
+<main class="wrap cf-card-public">
+    <div class="cf-card-controls">
+        @if(auth()->id() === $page->user_id && ! auth()->user()->needsVerification())
+            <a href="{{ route('visiting-card.manage') }}">{{ __('Edit card details') }}</a>
+        @endif
+        <button type="button" class="secondary" data-card-share>{{ __('Share link') }}</button>
+        <button type="button" class="secondary" data-card-print>{{ __('Print / Save PDF') }}</button>
     </div>
-    <div class="visiting-card-sides">
-        <div class="visiting-card-side is-active" data-card-side="front">
-            @include('customer.visiting-card-content')
-        </div>
-        <div class="visiting-card-side" data-card-side="back">
-            @include('customer.visiting-card-back')
-        </div>
-    </div>
-    <div class="visiting-side-toggle" role="group" aria-label="{{ __('Card side') }}">
-        <button type="button" class="secondary is-selected" data-side-button="front">{{ __('Front') }}</button>
-        <button type="button" class="secondary" data-side-button="back">{{ __('Back') }}</button>
-    </div>
-    @if(auth()->id() === $page->user_id && ! auth()->user()->needsVerification())
-        <p><a href="{{ route('profile') }}">{{ __('Edit card details') }}</a></p>
-        @if(session('saved'))<p role="status">{{ __(session('saved')) }}</p>@endif
-        @error('template')<p role="alert">{{ $message }}</p>@enderror
-        @include('customer.personal-template-picker', ['kind' => 'visiting-card'])
-    @endif
+    @include('customer.visiting-card-sheet')
 </main>
-<script>
-    function shareVisitingCard() {
-        const url = window.location.href;
-        if (navigator.share) {
-            navigator.share({title: document.title, url});
-        } else if (navigator.clipboard) {
-            navigator.clipboard.writeText(url).then(() => alert(@json(__('Card link copied.'))));
-        }
-    }
-    document.querySelectorAll('[data-side-button]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const side = button.dataset.sideButton;
-            document.querySelectorAll('[data-card-side]').forEach((card) => {
-                card.classList.toggle('is-active', card.dataset.cardSide === side);
-            });
-            document.querySelectorAll('[data-side-button]').forEach((item) => {
-                item.classList.toggle('is-selected', item === button);
-            });
-        });
-    });
-</script>
 </body>
 </html>
