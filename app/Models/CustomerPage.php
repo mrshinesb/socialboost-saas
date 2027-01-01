@@ -9,7 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomerPage extends Model
 {
-    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'address', 'phone', 'brand_line', 'tagline', 'public_language', 'published'];
+    protected $fillable = ['category', 'public_id', 'display_name', 'headline', 'bio', 'website', 'location', 'address', 'phone', 'brand_line', 'tagline', 'public_language', 'published', 'visiting_card_artwork'];
+
+    protected $casts = ['visiting_card_artwork' => 'array'];
+
+    public function visitingCardPhoto(string $side): ?string
+    {
+        return $this->visiting_card_artwork[$side] ?? $this->visiting_card_artwork['logo'] ?? null;
+    }
 
     protected static function booted(): void
     {

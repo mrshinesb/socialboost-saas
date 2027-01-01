@@ -15,7 +15,7 @@ Future<bool> editProfile(
       ? await CardArtwork.load(api, page)
       : const CardArtwork();
   if (!context.mounted) return false;
-  CardArtwork? updatedArtwork;
+  var artwork = initialArtwork;
   final data = <String, dynamic>{
     'published': page['published'],
     'public_language': page['public_language'],
@@ -29,7 +29,7 @@ Future<bool> editProfile(
           if (visitingCard)
             CardArtworkFields(
               initial: initialArtwork,
-              onChanged: (value) => updatedArtwork = value,
+              onChanged: (value) => artwork = value,
             ),
           field(
             'Display name',
@@ -115,8 +115,10 @@ Future<bool> editProfile(
         ],
       ),
       save: () async {
+        if (visitingCard) {
+          data['visiting_card_artwork'] = artwork.toPayload();
+        }
         await api.request('/page', method: 'PUT', body: data);
-        await updatedArtwork?.save(api, page);
       },
     ),
   );

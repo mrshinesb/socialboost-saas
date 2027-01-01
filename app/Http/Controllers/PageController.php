@@ -6,6 +6,7 @@ use App\Http\Requests\ListRequest;
 use App\Http\Resources\CustomerPageResource;
 use App\Http\Resources\PageItemResource;
 use App\Models\CustomerPage;
+use App\Support\VisitingCardArtwork;
 use App\Models\PageItem;
 use App\Models\User;
 use App\Services\ProfileVideo;
@@ -86,7 +87,14 @@ class PageController extends Controller
             'website' => ['nullable', 'url:http,https', 'max:500'],
             'public_language' => ['nullable', Rule::in(array_keys(Region::LANGUAGES))],
             'published' => ['boolean'],
+            'visiting_card_artwork' => [$page->cafe() ? 'prohibited' : 'sometimes', 'array:logo,front,back'],
+            'visiting_card_artwork.*' => ['required', 'string', 'max:600000'],
         ]);
+        if (array_key_exists('visiting_card_artwork', $data) && ! $page->cafe()) {
+            $data['visiting_card_artwork'] = VisitingCardArtwork::normalize($data['visiting_card_artwork']);
+        } else {
+            unset($data['visiting_card_artwork']);
+        }
         $data['published'] = $request->boolean('published');
         $page->update($data);
 

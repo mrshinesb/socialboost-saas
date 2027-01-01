@@ -389,3 +389,21 @@ label select{margin-top:6px;display:block;width:100%}
         break-inside:avoid;
     }
 }
+
+/* Keep the default QR inside the circular front frame without clipping its corners. */
+.visiting-card-side { container-type: inline-size; }
+.visiting-ram__portrait { position: relative; aspect-ratio: 1; overflow: hidden; }
+.visiting-ram__portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.visiting-ram__portrait--front { width: clamp(36px, 8cqw, 62px); border-radius: 50%; }
+.visiting-ram__portrait--back { width: clamp(70px, 22cqw, 180px); }
+.visiting-ram__portrait.is-qr { background: white; }
+.visiting-ram__portrait.is-qr img { object-fit: contain; padding: 7%; image-rendering: pixelated; }
+.visiting-ram__portrait--front.is-qr img { padding: 16%; }
+.visiting-card article.visiting-ram--back {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4cqw;
+}
+.visiting-card article.visiting-ram--back .visiting-ram__brands { margin-top: clamp(6px, 4cqw, 30px); }
+.visiting-card article.visiting-ram--back .visiting-ram__tagline { margin-top: clamp(6px, 4cqw, 30px) !important; }

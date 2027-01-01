@@ -17,6 +17,9 @@ class CustomerPageResource extends JsonResource
             'template_id' => $this->page_template_id,
             'public_url' => $this->publicUrl(),
             'visiting_card_url' => $personal && $this->published ? $this->visitingCardUrl() : null,
+            'visiting_card_artwork' => $personal && $this->visiting_card_artwork !== null
+                ? (object) $this->visiting_card_artwork
+                : null,
             'visiting_card_template' => $personal ? $this->personalTemplate('visiting-card') : null,
             'wiki_template' => $personal ? $this->personalTemplate('wiki') : null,
             'wiki_title' => $personal ? $this->wikiTitle() : null,

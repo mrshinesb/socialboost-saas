@@ -1,8 +1,6 @@
 <article class="visiting-ram">
     <div class="visiting-ram__arc" aria-hidden="true"></div>
-    <div class="visiting-ram__logo" aria-label="RS">
-        <span>R</span><b>s</b>
-    </div>
+    @include('customer.visiting-card-portrait', ['side' => 'front'])
     <h1>{{ strtoupper($page->display_name) }}</h1>
     @if($page->headline)<p class="visiting-ram__headline">{{ $page->headline }}</p>@endif
     @if($page->bio)<p class="visiting-ram__bio">{{ $page->bio }}</p>@endif

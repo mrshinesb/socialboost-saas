@@ -21,13 +21,19 @@ enum CardImageSlot {
 }
 
 class CardArtwork {
-  const CardArtwork([this.images = const {}]);
+  const CardArtwork([this.images = const {}, this.qr]);
 
   final Map<CardImageSlot, MemoryImage> images;
+  final MemoryImage? qr;
 
   MemoryImage? forSide({required bool back}) =>
       images[back ? CardImageSlot.back : CardImageSlot.front] ??
       images[CardImageSlot.logo];
+
+  Json toPayload() => {
+    for (final entry in images.entries)
+      entry.key.name: base64Encode(entry.value.bytes),
+  };
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -39,28 +45,34 @@ class CardArtwork {
   }
 
   static Future<CardArtwork> load(Api api, Json page) async {
-    final key = _key(api, page);
-    final value = key == null ? null : await _storage.read(key: key);
-    if (value == null) return const CardArtwork();
-    final stored = jsonDecode(value) as Map<String, dynamic>;
+    final remote = page['visiting_card_artwork'];
+    Json stored = {};
+    if (remote is Json) {
+      stored = remote;
+    } else if (remote == null) {
+      // Older versions saved artwork on this device. Keep it until the
+      // user next saves these card details to the server.
+      final key = _key(api, page);
+      final value = key == null ? null : await _storage.read(key: key);
+      if (value != null) stored = jsonDecode(value) as Json;
+    }
+    MemoryImage? qr;
+    if (page['published'] == true ||
+        page.containsKey('visiting_card_artwork')) {
+      try {
+        final path = page['published'] == true
+            ? '/page/visiting-card/qr.png'
+            : '/page/visiting-card/preview-qr.png';
+        qr = MemoryImage(await api.media(path));
+      } on ApiFailure {
+        // A missing QR should not block editing a card or custom image.
+      }
+    }
     return CardArtwork({
       for (final slot in CardImageSlot.values)
         if (stored[slot.name] case final String encoded)
-          slot: MemoryImage(base64Decode(encoded)),
-    });
-  }
-
-  Future<void> save(Api api, Json page) async {
-    final key = _key(api, page);
-    if (key == null)
-      throw StateError('This visiting card has no saved profile.');
-    await _storage.write(
-      key: key,
-      value: jsonEncode({
-        for (final entry in images.entries)
-          entry.key.name: base64Encode(entry.value.bytes),
-      }),
-    );
+          slot: MemoryImage(base64Decode(encoded.split(',').last)),
+    }, qr);
   }
 }
 
@@ -140,16 +152,19 @@ class _CardArtworkFieldsState extends State<CardArtworkFields> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              foregroundImage: _images[slot] ?? _images[CardImageSlot.logo],
+              foregroundImage:
+                  _images[slot] ??
+                  _images[CardImageSlot.logo] ??
+                  widget.initial.qr,
               child: const Icon(Icons.image_outlined),
             ),
             title: Text(slot.label),
             subtitle: Text(
               _images.containsKey(slot)
                   ? 'Custom image'
-                  : slot == CardImageSlot.logo
-                  ? 'Default: your initials'
-                  : 'Default: user logo',
+                  : _images.containsKey(CardImageSlot.logo)
+                  ? 'Using shared logo'
+                  : 'Default: visiting card QR',
             ),
             onTap: _picking ? null : () => _pick(slot),
             trailing: _images.containsKey(slot)
@@ -160,6 +175,9 @@ class _CardArtworkFieldsState extends State<CardArtworkFields> {
                   )
                 : const Icon(Icons.add_photo_alternate_outlined),
           ),
+        const Text(
+          'Custom images are visible on your published visiting card.',
+        ),
         if (field.hasError) Text(field.errorText!),
         const SizedBox(height: 12),
       ],

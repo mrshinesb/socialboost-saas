@@ -11,7 +11,10 @@ class VisitingCardController extends Controller
 {
     public function manage(Request $request)
     {
-        return response()->view('customer.visiting-card-manage', ['page' => $request->user()->currentPage()])
+        return response()->view('customer.visiting-card-manage', [
+            'page' => $request->user()->currentPage(),
+            'cardQrUrl' => route('visiting-card.preview-qr'),
+        ])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -39,13 +42,31 @@ class VisitingCardController extends Controller
 
         app(Region::class)->apply($page->user, $page->public_language);
 
-        return response()->view('customer.visiting-card', compact('page'))
+        return response()->view('customer.visiting-card', [
+            'page' => $page,
+            'cardQrUrl' => route('page.visiting-card-qr', ['page' => $page->public_id]),
+        ])
             ->header('Cache-Control', 'private, no-store');
     }
 
     public function qr(Request $request)
     {
         $page = $request->user()->currentPage();
+        $this->requirePublishedPersonalPage($page);
+
+        return $page->qrResponse($page->visitingCardUrl());
+    }
+
+    public function previewQr(Request $request)
+    {
+        $page = $request->user()->currentPage();
+        abort_unless($page->category === 'personal', 404);
+
+        return $page->qrResponse($page->visitingCardUrl());
+    }
+
+    public function publicQr(CustomerPage $page)
+    {
         $this->requirePublishedPersonalPage($page);
 
         return $page->qrResponse($page->visitingCardUrl());

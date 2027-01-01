@@ -7,10 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:socialboost_mobile/api.dart';
-import 'package:socialboost_mobile/card_artwork.dart';
 import 'package:socialboost_mobile/main.dart';
 
 const _origin = 'https://cloudfolio.example';
+const _fixturePng =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const _account = {
   'id': 42,
   'name': 'Independent CloudFolio Design Studio',
@@ -40,9 +41,14 @@ http.Response _fixture(http.Request request) {
         'published': true,
         'display_name': _account['name'],
         'headline': 'Designer and researcher',
+        'bio': 'Independent design studio',
+        'location': 'Valencia',
+        'address': 'Studio 42',
+        'phone': '5551234',
         'public_language': 'en',
         'public_url': '$_origin/layoutpreview',
         'visiting_card_url': '$_origin/layoutpreview/visitingcard',
+        'visiting_card_artwork': {'back': 'data:image/png;base64,$_fixturePng'},
         'wiki_url': '$_origin/layoutpreview/wiki',
         'wiki_title': 'layoutpreview Wiki',
         'wiki_published': true,
@@ -80,9 +86,7 @@ http.Response _fixture(http.Request request) {
   };
   if (data == null) {
     return http.Response.bytes(
-      base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-      ),
+      base64Decode(_fixturePng),
       200,
       headers: {'content-type': 'image/png'},
     );
@@ -113,22 +117,24 @@ Future<void> _open(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('Share PDF exports the full visiting card preview', (tester) async {
+  testWidgets('Share PDF exports the full visiting card preview', (
+    tester,
+  ) async {
     _configureViewport(tester, const Size(320, 640));
+    Json? savedArtwork;
     final api = Api(
       Uri.parse('$_origin/api/v1'),
-      client: MockClient((r) async => _fixture(r)),
+      client: MockClient((r) async {
+        if (r.method == 'PUT' && r.url.path == '/api/v1/page') {
+          savedArtwork =
+              (jsonDecode(r.body) as Json)['visiting_card_artwork'] as Json;
+        }
+        return _fixture(r);
+      }),
     );
     FlutterSecureStorage.setMockInitialValues({
       'session:${api.base}': 'layout-preview',
     });
-    final artworkBytes = _fixture(
-      http.Request('GET', api.endpoint('/page/visiting-card/qr.png')),
-    ).bodyBytes;
-    await CardArtwork({
-      CardImageSlot.logo: MemoryImage(artworkBytes),
-      CardImageSlot.back: MemoryImage(artworkBytes),
-    }).save(api, {'id': 42});
     const channel = MethodChannel('net.nfet.printing');
     final messenger = tester.binding.defaultBinaryMessenger;
     MethodCall? shared;
@@ -143,10 +149,11 @@ void main() {
     await _open(tester, 'Page');
     await _open(tester, 'Visiting Card');
     await _open(tester, 'Share PDF');
-    final photoSizes = tester.widgetList<Image>(find.byType(Image))
+    final photoSizes = tester
+        .widgetList<Image>(find.byType(Image))
         .where((image) => image.fit == BoxFit.cover)
         .map((image) => tester.getSize(find.byWidget(image)).width);
-    expect(photoSizes, [58.0, 180.0]);
+    expect(photoSizes, [closeTo(58 * .68, .01), 180.0]);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Share PDF'),
     );
@@ -159,7 +166,10 @@ void main() {
       expect(
         shared,
         isNotNull,
-        reason: tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(' | '),
+        reason: tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data)
+            .join(' | '),
       );
       final call = shared!;
       expect(call.method, 'sharePdf');
@@ -173,6 +183,12 @@ void main() {
     expect(find.text('User logo'), findsOneWidget);
     expect(find.text('Front logo'), findsOneWidget);
     expect(find.text('Back photo'), findsOneWidget);
+    final resetBack = find.byTooltip('Reset back photo');
+    await tester.ensureVisible(resetBack);
+    await tester.tap(resetBack);
+    await tester.pumpAndSettle();
+    await _open(tester, 'Save');
+    expect(savedArtwork, isEmpty);
   });
 
   testWidgets('registration fits a small phone with large text', (

@@ -222,9 +222,9 @@ class _VisitingCardPrintScreen extends StatefulWidget {
 
 class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
   final _previewKey = GlobalKey();
-  late final _qrImage = widget.api
-      .media('/page/visiting-card/qr.png')
-      .then(MemoryImage.new);
+  late final _qrImage = widget.artwork.qr == null
+      ? widget.api.media('/page/visiting-card/qr.png').then(MemoryImage.new)
+      : Future.value(widget.artwork.qr!);
   bool _submitting = false;
 
   Future<Uint8List> _capturePreview() async {
@@ -764,7 +764,9 @@ class _RamBlackGoldCard extends StatelessWidget {
               .join();
     final portrait = _CardPortrait(
       image: artwork.forSide(back: back),
+      qr: artwork.qr,
       initials: initials,
+      circular: !back,
       size: back ? 180 : 58,
     );
     final headline = textValue(page['headline']);
@@ -805,7 +807,13 @@ class _RamBlackGoldCard extends StatelessWidget {
               border: Border(left: BorderSide(color: gold, width: 4)),
             ),
             padding: const EdgeInsets.fromLTRB(55, 34, 55, 28),
-            child: Column(
+            child: LayoutBuilder(
+              builder: (context, constraints) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: constraints.maxWidth,
+                  child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 portrait,
@@ -887,6 +895,9 @@ class _RamBlackGoldCard extends StatelessWidget {
                   style: const TextStyle(color: gold, fontSize: 18),
                 ),
               ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -995,12 +1006,16 @@ class _RamBlackGoldCardBack extends StatelessWidget {
 class _CardPortrait extends StatelessWidget {
   const _CardPortrait({
     required this.image,
+    required this.qr,
     required this.initials,
+    required this.circular,
     required this.size,
   });
 
   final MemoryImage? image;
+  final MemoryImage? qr;
   final String initials;
+  final bool circular;
   final double size;
 
   @override
@@ -1010,25 +1025,34 @@ class _CardPortrait extends StatelessWidget {
         initials,
         textScaler: TextScaler.noScaling,
         style: TextStyle(
-          color: const Color(0xff090909),
+          color: const Color(0xffd9b43a),
           fontSize: size * .42,
           fontWeight: FontWeight.w900,
         ),
       ),
     );
-    final photo = image;
+    final photo = image ?? qr;
+    final usingQr = image == null && qr != null;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(circular ? size / 2 : 0),
       child: SizedBox.square(
         dimension: size,
         child: ColoredBox(
-          color: const Color(0xffd9b43a),
+          color: usingQr ? Colors.white : Colors.transparent,
           child: photo == null
               ? fallback
-              : Image(
-                  image: photo,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => fallback,
+              : Padding(
+                  padding: EdgeInsets.all(
+                    usingQr ? size * (circular ? .16 : .07) : 0,
+                  ),
+                  child: Image(
+                    image: photo,
+                    fit: BoxFit.cover,
+                    filterQuality: usingQr
+                        ? FilterQuality.none
+                        : FilterQuality.low,
+                    errorBuilder: (_, _, _) => fallback,
+                  ),
                 ),
         ),
       ),

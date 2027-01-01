@@ -25,15 +25,7 @@
                     @include('customer.visiting-card-content')
                 </div>
                 <div class="visiting-card-side" data-card-side="back">
-                    <article class="visiting-ram visiting-ram--back">
-                        <p class="visiting-ram__back-label">{{ __('CONTACT') }}</p>
-                        <p class="visiting-ram__brands">{{ $page->brand_line ?: 'SB GLOBAL  •  Quantix ERP  •  CloudFolio' }}</p>
-                        @if($page->phone)<p class="visiting-ram__back-line">{{ $page->phone }}</p>@endif
-                        @if($page->address)<p class="visiting-ram__back-line">{{ $page->address }}</p>@endif
-                        @if($page->location)<p class="visiting-ram__back-line">{{ $page->location }}</p>@endif
-                        @if($page->website)<p class="visiting-ram__back-line">{{ $page->website }}</p>@endif
-                        <p class="visiting-ram__tagline">{{ $page->tagline ?: 'Learn together. Grow together.' }}</p>
-                    </article>
+                    @include('customer.visiting-card-back')
                 </div>
             </div>
             <div class="visiting-side-toggle" role="group" aria-label="{{ __('Card side') }}">

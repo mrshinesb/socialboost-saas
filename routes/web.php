@@ -59,6 +59,7 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
     Route::prefix('dashboard')->middleware(RequirePersonalCustomer::class)->group(function () {
         Route::get('/visiting-card', [VisitingCardController::class, 'manage'])->name('visiting-card.manage');
         Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
+        Route::get('/visiting-card/preview-qr.png', [VisitingCardController::class, 'previewQr'])->name('visiting-card.preview-qr');
         Route::get('/wiki', [WikiPageController::class, 'manage'])->name('wiki.manage');
         Route::prefix('wiki')->name('wiki.')->controller(WikiController::class)->group(function () {
             Route::get('/create', 'create')->name('create');
@@ -175,6 +176,7 @@ Route::get('/templates/paper', [PortfolioDesignController::class, 'sample'])->na
 Route::get('/paper-images/{template}/{pageId}/{slot}', [PortfolioDesignController::class, 'photo'])->whereNumber('pageId')->name('paper.photo');
 Route::get('/templates/kinetic', [TemplateController::class, 'kinetic'])->name('kinetic.sample');
 Route::get('/p/{page:public_id}', [PageController::class, 'legacy'])->name('page.legacy');
+Route::get('/p/{page:public_id}/card/qr.png', [VisitingCardController::class, 'publicQr'])->name('page.visiting-card-qr');
 Route::get('/p/{page:public_id}/card', [VisitingCardController::class, 'legacy'])->name('page.legacy-card');
 Route::get('/p/{page:public_id}/preview', [PageController::class, 'ownerPreview'])->middleware('signed')->name('page.owner-preview');
 Route::get('/reels/{page:public_id}', [PageController::class, 'video'])->name('page.video');
