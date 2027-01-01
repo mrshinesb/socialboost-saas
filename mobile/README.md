@@ -52,7 +52,9 @@ The Flutter layout tests cover registration and the main customer screens at sma
 
 ## Store releases
 
-Deploy Laravel on your production HTTPS origin, run the database migrations, configure mail delivery, and verify registration, recovery, publishing, and public links on real devices against that origin. Provide reviewer credentials for a verified demo account with representative content.
+Deploy Laravel on your production HTTPS origin, run the database migrations, and configure outbound mail and the Laravel scheduler. Test registration, recovery, publishing, public links, and account deletion with a disposable verified account. Provide a separate verified demo account with representative content for store review.
+
+The public privacy policy is at `/privacy-policy`, account deletion starts at `/delete-account`, and the support form is at `/support/contact`. Set `CLOUDFOLIO_SUPPORT_EMAIL` to a monitored mailbox for support and privacy requests. Set a public support email in the store listing after you provision and verify the mailbox. Review the policy against the deployed hosting, mail, retention, and support practices before submitting it.
 
 ### Google Play
 
@@ -85,7 +87,7 @@ Validate the signed archive in Xcode Organizer before upload. [Apple SDK require
 
 ### Remaining submission requirements
 
-- Implement account deletion in the app and provide a public web deletion request path. Publish an accurate privacy policy linked in the app and in both store listings, then complete the Data safety and App Privacy disclosures. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) · [Apple account deletion](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)
+- Verify the deployed privacy policy and account-deletion flow, including review of deletion requests for accounts with shared workspaces or billing records. Add the public URLs to both store listings and complete the Data safety and App Privacy disclosures. [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) · [Apple account deletion](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)
 - Review reporting and moderation for public pages, wikis, and uploads. Decide how paid plans and templates will be offered in store builds before making digital purchases available. [Google Play developer policies](https://support.google.com/googleplay/android-developer/answer/18977446) · [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 See the [Flutter API guide](../README.md#flutter-api) for endpoint details.

@@ -40,6 +40,25 @@ class Settings extends StatelessWidget {
         title: 'Language and currency',
         onTap: () => _preferences(context),
       ),
+      for (final (label, path, icon) in [
+        ('Contact support', '/support/contact', Icons.help_outline),
+        ('Delete account', '/delete-account', Icons.person_remove_outlined),
+      ])
+        ActionCard(
+          icon: icon,
+          title: label,
+          onTap: () => openWebPage(context, api, api.base.resolve(path), label),
+        ),
+      ActionCard(
+        icon: Icons.privacy_tip_outlined,
+        title: 'Privacy policy',
+        onTap: () => openWebPage(
+          context,
+          api,
+          Uri.parse('https://privacy.sbglobal.uk/privacy.html'),
+          'Privacy policy',
+        ),
+      ),
       const SizedBox(height: 18),
       OutlinedButton.icon(
         icon: const Icon(Icons.logout),

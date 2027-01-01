@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account.dart';
 import 'api.dart';
+import 'social_accounts.dart';
 import 'ui.dart';
 
 class Overview extends StatefulWidget {
@@ -110,27 +111,8 @@ class _OverviewState extends State<Overview> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('Social accounts')),
-                        body: Records(
-                          api: widget.api,
-                          path:
-                              '/workspaces/${workspace['id']}/social-accounts',
-                          title: 'Social accounts',
-                          empty: 'No social accounts in this workspace.',
-                          tile: (record, _) => ListTile(
-                            leading: const Icon(Icons.link),
-                            title: Text(textValue(record['account_name'])),
-                            subtitle: Text(
-                              [
-                                record['platform']?['name'],
-                                record['account_handle'],
-                                record['status'],
-                              ].whereType<String>().join(' · '),
-                            ),
-                          ),
-                        ),
-                      ),
+                      builder: (_) =>
+                          SocialAccounts(api: widget.api, workspace: workspace),
                     ),
                   );
                 },

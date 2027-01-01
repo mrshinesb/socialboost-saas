@@ -235,7 +235,6 @@ void main() {
         for (final screen in [
           'Edit page',
           'Visiting Card',
-          'layoutpreview Wiki',
           'Profile views',
           'Manage projects',
         ]) {
@@ -267,7 +266,7 @@ void main() {
         await _open(tester, 'Public View');
         expect(find.text('Portfolio'), findsOneWidget);
         expect(find.text('Visiting Card'), findsOneWidget);
-        expect(find.text('layoutpreview Wiki'), findsOneWidget);
+        expect(find.text('layoutpreview Wiki'), findsNothing);
         await _open(tester, 'Settings');
         for (final screen in [
           'Page templates',

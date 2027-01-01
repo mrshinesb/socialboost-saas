@@ -21,7 +21,6 @@ class SignIn extends StatelessWidget {
       title: 'Sign in',
       icon: Icons.fingerprint,
       heading: 'CLOUDFOLIO',
-      child: _LoginForm(api: api, adopt: adopt, credentials: credentials),
       footer: Column(
         children: [
           Wrap(
@@ -54,13 +53,14 @@ class SignIn extends StatelessWidget {
             onPressed: () => openWebPage(
               context,
               api,
-              api.base.resolve('/privacy-policy'),
+              Uri.parse('https://privacy.sbglobal.uk/privacy.html'),
               'Privacy policy',
             ),
             child: const Text('Privacy policy'),
           ),
         ],
       ),
+      child: _LoginForm(api: api, adopt: adopt, credentials: credentials),
     );
   }
 }
@@ -105,6 +105,10 @@ class _ForgotPasswordState extends State<ForgotPassword> {
     title: 'Forgot password',
     icon: Icons.lock_reset,
     heading: 'Reset your password',
+    footer: TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Back to sign in'),
+    ),
     child: Form(
       key: _form,
       child: Column(
@@ -133,10 +137,6 @@ class _ForgotPasswordState extends State<ForgotPassword> {
         ],
       ),
     ),
-    footer: TextButton(
-      onPressed: () => Navigator.pop(context),
-      child: const Text('Back to sign in'),
-    ),
   );
 }
 
@@ -154,6 +154,7 @@ class _AuthShell extends StatelessWidget {
   final Widget child;
   final Widget footer;
 
+  @override
   Widget build(BuildContext context) => Scaffold(
     extendBodyBehindAppBar: true,
     appBar: AppBar(
@@ -272,11 +273,12 @@ class _AuthEditorState extends State<_AuthEditor> {
       await widget.save();
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error.toString();
           _busy = false;
         });
+      }
     }
   }
 
@@ -285,6 +287,10 @@ class _AuthEditorState extends State<_AuthEditor> {
     title: widget.title,
     icon: Icons.corporate_fare_outlined,
     heading: 'Create account',
+    footer: TextButton(
+      onPressed: _busy ? null : () => Navigator.pop(context),
+      child: const Text('Already a member? Login here'),
+    ),
     child: Form(
       key: _form,
       child: Column(
@@ -305,10 +311,6 @@ class _AuthEditorState extends State<_AuthEditor> {
           ),
         ],
       ),
-    ),
-    footer: TextButton(
-      onPressed: _busy ? null : () => Navigator.pop(context),
-      child: const Text('Already a member? Login here'),
     ),
   );
 }

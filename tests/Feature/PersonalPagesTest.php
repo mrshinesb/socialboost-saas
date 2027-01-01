@@ -165,7 +165,7 @@ class PersonalPagesTest extends TestCase
 
         $this->flushHeaders();
         auth()->forgetGuards();
-        $this->get('/alex')->assertOk()->assertSee(url('/alex/wiki'));
+        $this->get('/alex')->assertOk()->assertDontSee(url('/alex/wiki'));
         $this->get('/alex/wiki')->assertOk()->assertSee('<h1>alex Wiki</h1>', false)
             ->assertSee('Personal notes')->assertDontSee('Edit entry');
         $this->get(route('wiki.edit', $entry))->assertRedirect('/login');
@@ -186,14 +186,14 @@ class PersonalPagesTest extends TestCase
         $this->assertDatabaseHas('customer_pages', ['user_id' => $owner->id, 'category' => 'personal', 'wiki_published' => false]);
     }
 
-    public function test_web_dashboard_exposes_visiting_card_and_wiki_tools_for_personal_users(): void
+    public function test_web_dashboard_keeps_wiki_tools_off_the_main_navigation(): void
     {
         $owner = User::factory()->create(['category' => 'personal', 'username' => 'alex', 'status' => 'active']);
         $page = $owner->currentPage();
         $page->update(['display_name' => 'Alex Studio']);
 
         $this->actingAs($owner)->get('/dashboard')->assertOk()
-            ->assertSee(route('visiting-card.manage'))->assertSee(route('wiki.manage'));
+            ->assertSee(route('visiting-card.manage'))->assertDontSee(route('wiki.manage'));
         $this->get(route('visiting-card.manage'))->assertOk()
             ->assertSee('Alex Studio')->assertSee(route('profile'))->assertDontSee(route('visiting-card.qr'));
         $this->put(route('personal-templates.update', 'visiting-card'), ['template' => 'paper'])

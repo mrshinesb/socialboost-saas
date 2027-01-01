@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DraftController;
+use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PersonalTemplateController;
 use App\Http\Controllers\PaymentController;
@@ -50,7 +51,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
         Route::prefix('workspaces/{workspace}')->whereNumber('workspace')->group(function () {
             Route::get('/', [WorkspaceController::class, 'show'])->name('workspaces.show');
-            Route::get('/social-accounts', [WorkspaceController::class, 'socialAccounts'])->name('workspaces.social-accounts');
+            Route::controller(SocialAccountController::class)->group(function () {
+                Route::get('/social-accounts', 'index')->name('workspaces.social-accounts');
+                Route::post('/social-accounts', 'store')->middleware('throttle:30,1')->name('workspaces.social-accounts.store');
+                Route::put('/social-accounts/{account}', 'update')->whereNumber('account')->middleware('throttle:30,1')->name('workspaces.social-accounts.update');
+            });
             Route::controller(DraftController::class)->group(function () {
                 Route::get('/drafts', 'index')->name('workspaces.drafts.index');
                 Route::post('/drafts', 'store')->name('workspaces.drafts.store');

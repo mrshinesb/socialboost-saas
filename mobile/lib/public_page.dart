@@ -134,7 +134,7 @@ class _PublicPageState extends State<PublicPage> {
       return ScreenList(
         refresh: _refresh,
         children: [
-          Heading(cafe ? 'Café menu' : 'Portfolio'),
+          if (cafe) const Heading('Café menu'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -167,7 +167,7 @@ class _PublicPageState extends State<PublicPage> {
                         icon: const Icon(Icons.qr_code_2),
                         label: const Text('Share QR'),
                       ),
-                      if (page['published'] == true)
+                      if (cafe && page['published'] == true)
                         TextButton.icon(
                           onPressed: () =>
                               openPortfolioPreview(context, widget.api),
@@ -182,6 +182,18 @@ class _PublicPageState extends State<PublicPage> {
           ),
           const SizedBox(height: 12),
           if (page['category'] == 'personal') ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.collections_outlined),
+                title: const Text('Portfolio'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openPortfolioPreview(
+                  context,
+                  widget.api,
+                  title: 'Portfolio',
+                ),
+              ),
+            ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.badge_outlined),
@@ -207,19 +219,6 @@ class _PublicPageState extends State<PublicPage> {
                     );
                   }
                 },
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: Text(wikiTitle(page)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MyWiki(api: widget.api, page: page),
-                  ),
-                ),
               ),
             ),
           ],
@@ -268,6 +267,190 @@ class _PublicPageState extends State<PublicPage> {
   );
 }
 
+class EditPortfolio extends StatefulWidget {
+  const EditPortfolio({super.key, required this.api});
+
+  final Api api;
+
+  @override
+  State<EditPortfolio> createState() => _EditPortfolioState();
+}
+
+class _EditPortfolioState extends State<EditPortfolio> {
+  late var _data = _load();
+  bool _applying = false;
+  int _previewRevision = 0;
+
+  Future<({Json page, Json preferences, Json templates})> _load({
+    bool refresh = false,
+  }) async {
+    final api = widget.api;
+    final results = await Future.wait([
+      api.snapshot('/page', refresh: refresh),
+      api.snapshot('/preferences', refresh: refresh),
+      api.snapshot('/templates', refresh: refresh).onError<ApiFailure>(
+        (_, _) => <String, dynamic>{},
+      ),
+    ]);
+    return (
+      page: results[0]['data'] as Json,
+      preferences: results[1],
+      templates: results[2],
+    );
+  }
+
+  void _reload() => setState(() {
+    _previewRevision++;
+    _data = _load(refresh: true);
+  });
+
+  Future<void> _apply(Json template) async {
+    if (_applying) return;
+    setState(() => _applying = true);
+    try {
+      await widget.api.request(
+        '/templates/${template['id']}',
+        method: 'POST',
+        body: {'action': 'apply', 'price_minor': template['price_minor']},
+      );
+      if (mounted) _reload();
+    } catch (error) {
+      if (mounted) notice(context, error);
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
+  }
+
+  Future<void> _editDetails(Json page, Json languages) async {
+    final saved = await editProfile(
+      context,
+      widget.api,
+      page,
+      languages,
+      title: 'Edit portfolio details',
+    );
+    if (mounted && saved) _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Edit portfolio page')),
+    body: LoadView(
+      future: _data,
+      retry: _reload,
+      builder: (data) {
+        final page = data.page;
+        final activeId = page['template_id'] ?? data.templates['active_template_id'];
+        final catalog = rows(data.templates['data'] ?? []);
+        final alternatives = catalog
+            .where((template) => template['can_apply'] == true && template['id'] != activeId)
+            .toList();
+        final active = catalog.where((template) => template['id'] == activeId).firstOrNull;
+        final preview = Uri.tryParse(textValue(page['owner_preview_url']));
+        final canPreview = preview != null && isSitePage(preview, widget.api.base);
+        return _PageItemRecords(
+          api: widget.api,
+          cafe: false,
+          currencies: data.preferences['currencies'] as Json,
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (alternatives.isNotEmpty) ...[
+                InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Portfolio template'),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<Object>(
+                      isExpanded: true,
+                      value: active?['id'] as Object? ?? 0,
+                      items: [
+                        DropdownMenuItem<Object>(
+                          value: active?['id'] as Object? ?? 0,
+                          child: Text(
+                            active == null ? 'Current template' : textValue(active['name']),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        for (final template in alternatives)
+                          DropdownMenuItem<Object>(
+                            value: template['id'] as Object,
+                            child: Text(textValue(template['name']), overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: _applying ? null : (id) {
+                        final template = alternatives.where((entry) => entry['id'] == id).firstOrNull;
+                        if (template != null) _apply(template);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (canPreview)
+                      SizedBox(
+                        height: 360,
+                        child: SitePreview(
+                          key: ValueKey((preview, _previewRevision)),
+                          uri: preview,
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            PublicationStatus(published: page['published'] == true),
+                            const SizedBox(height: 12),
+                            Text(
+                              textValue(page['display_name']),
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                            if (textValue(page['headline']).isNotEmpty)
+                              Text(textValue(page['headline'])),
+                            if (textValue(page['bio']).isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(textValue(page['bio'])),
+                            ],
+                          ],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: () => _editDetails(page, data.preferences['languages'] as Json),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Edit portfolio details'),
+                          ),
+                          if (canPreview)
+                            TextButton(
+                              onPressed: () => openPortfolioPreview(context, widget.api, title: 'Portfolio'),
+                              child: const Text('Open full preview'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Heading('Projects'),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class PageItems extends StatelessWidget {
   const PageItems({
     super.key,
@@ -278,6 +461,26 @@ class PageItems extends StatelessWidget {
   final Api api;
   final bool cafe;
   final Json currencies;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(cafe ? 'Menu' : 'Portfolio')),
+    body: _PageItemRecords(api: api, cafe: cafe, currencies: currencies),
+  );
+}
+
+class _PageItemRecords extends StatelessWidget {
+  const _PageItemRecords({
+    required this.api,
+    required this.cafe,
+    required this.currencies,
+    this.header,
+  });
+
+  final Api api;
+  final bool cafe;
+  final Json currencies;
+  final Widget? header;
 
   Future<bool> _edit(BuildContext context, [Json? item]) {
     final id = item?['id'];
@@ -291,7 +494,7 @@ class PageItems extends StatelessWidget {
       Editor(
         title: id == null
             ? (cafe ? 'New menu item' : 'New project')
-            : 'Edit item',
+            : cafe ? 'Edit item' : 'Edit project',
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -392,12 +595,11 @@ class PageItems extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(cafe ? 'Menu' : 'Portfolio')),
-    body: Records(
+  Widget build(BuildContext context) => Records(
       api: api,
       path: '/page/items',
       title: cafe ? 'Menu items' : 'Projects',
+      header: header,
       empty: cafe ? 'Your menu is empty.' : 'Your portfolio is empty.',
       addLabel: cafe ? 'Add menu item' : 'Add project',
       create: () => _edit(context),
@@ -427,7 +629,18 @@ class PageItems extends StatelessWidget {
         onTap: () async {
           if (await _edit(context, item)) await refresh();
         },
-        trailing: IconButton(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (header != null)
+              IconButton(
+                tooltip: 'Edit project',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () async {
+                  if (await _edit(context, item)) await refresh();
+                },
+              ),
+            IconButton(
           tooltip: 'Delete item',
           icon: const Icon(Icons.delete_outline),
           onPressed: () async {
@@ -442,8 +655,9 @@ class PageItems extends StatelessWidget {
               if (context.mounted) notice(context, error);
             }
           },
+            ),
+          ],
         ),
       ),
-    ),
   );
 }

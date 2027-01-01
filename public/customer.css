@@ -407,3 +407,5 @@ label select{margin-top:6px;display:block;width:100%}
 }
 .visiting-card article.visiting-ram--back .visiting-ram__brands { margin-top: clamp(6px, 4cqw, 30px); }
 .visiting-card article.visiting-ram--back .visiting-ram__tagline { margin-top: clamp(6px, 4cqw, 30px) !important; }
+.customer-footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 20px; padding-block:24px; }
+.customer-footer a { padding-block:6px; }

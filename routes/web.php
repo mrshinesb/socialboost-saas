@@ -7,7 +7,9 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PromoController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerPrivacyController;
 use App\Http\Controllers\DraftController;
+use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PersonalTemplateController;
 use App\Http\Controllers\PaymentController;
@@ -30,6 +32,17 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 Route::get('/favicon.png', [SettingsController::class, 'icon'])->name('branding.icon');
+Route::view('/privacy-policy', 'customer.privacy-policy')->name('customer.privacy');
+Route::view('/delete-account', 'customer.delete-account')->name('customer.deletion');
+Route::post('/delete-account', [CustomerPrivacyController::class, 'requestDeletion'])
+    ->middleware('throttle:5,10')->name('customer.deletion.request');
+Route::get('/delete-account/confirm/{user}', [CustomerPrivacyController::class, 'confirm'])
+    ->whereNumber('user')->middleware('signed')->name('customer.deletion.confirm');
+Route::post('/delete-account/confirm/{user}', [CustomerPrivacyController::class, 'destroy'])
+    ->whereNumber('user')->middleware(['signed', 'throttle:5,10'])->name('customer.deletion.destroy');
+Route::view('/support/contact', 'customer.support-contact')->name('customer.support');
+Route::post('/support/contact', [CustomerPrivacyController::class, 'contact'])
+    ->middleware('throttle:4,10')->name('customer.support.send');
 
 Route::middleware('guest')->group(function () {
     Route::view('/forgot-password', 'customer.recovery', ['mode' => 'password'])->name('password.request');
@@ -105,6 +118,11 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
         Route::post('/dashboard/items', 'save')->name('items.store');
         Route::put('/dashboard/items/{id}', 'save')->whereNumber('id')->name('items.update');
         Route::delete('/dashboard/items/{id}', 'remove')->whereNumber('id')->name('items.destroy');
+    });
+    Route::controller(SocialAccountController::class)->prefix('dashboard/social-accounts')->name('social-accounts.')->group(function () {
+        Route::get('/{workspace?}', 'index')->whereNumber('workspace')->name('index');
+        Route::post('/{workspace}', 'store')->whereNumber('workspace')->middleware('throttle:30,1')->name('store');
+        Route::put('/{workspace}/{account}', 'update')->whereNumber(['workspace', 'account'])->middleware('throttle:30,1')->name('update');
     });
     Route::post('/workspaces/{workspace}/drafts', [DraftController::class, 'store'])
         ->whereNumber('workspace')->name('drafts.store');

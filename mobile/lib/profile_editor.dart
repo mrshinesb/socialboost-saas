@@ -10,6 +10,7 @@ Future<bool> editProfile(
   Json page,
   Json languages, {
   bool visitingCard = false,
+  String? title,
 }) async {
   final initialArtwork = visitingCard
       ? await CardArtwork.load(api, page)
@@ -23,7 +24,7 @@ Future<bool> editProfile(
   return edit(
     context,
     Editor(
-      title: visitingCard ? 'Edit card details' : 'Edit public page',
+      title: title ?? (visitingCard ? 'Edit card details' : 'Edit public page'),
       content: Column(
         children: [
           if (visitingCard)

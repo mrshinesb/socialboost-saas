@@ -45,22 +45,22 @@ Future<void> openWebPage(
   await Navigator.push<void>(
     context,
     MaterialPageRoute(
-      builder: (_) => _WebPage(uri: uri, title: title),
+      builder: (_) => SitePreview(uri: uri, title: title),
     ),
   );
 }
 
-class _WebPage extends StatefulWidget {
-  const _WebPage({required this.uri, required this.title});
+class SitePreview extends StatefulWidget {
+  const SitePreview({super.key, required this.uri, this.title});
 
   final Uri uri;
-  final String title;
+  final String? title;
 
   @override
-  State<_WebPage> createState() => _WebPageState();
+  State<SitePreview> createState() => _SitePreviewState();
 }
 
-class _WebPageState extends State<_WebPage> {
+class _SitePreviewState extends State<SitePreview> {
   late final WebViewController _controller;
   int _progress = 0;
   bool _canGoBack = false;
@@ -137,43 +137,47 @@ class _WebPageState extends State<_WebPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.title),
-      actions: [
-        if (_canGoBack)
-          IconButton(
-            tooltip: 'Previous webpage',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: _controller.goBack,
-          ),
-      ],
-    ),
-    body: Stack(
-      children: [
-        WebViewWidget(controller: _controller),
-        if (_failed)
-          Positioned.fill(
-            child: ColoredBox(
-              color: canvas,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Could not load this page.'),
-                    TextButton(
-                      onPressed: _retry,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
+  Widget build(BuildContext context) {
+    final content = _content();
+    final title = widget.title;
+    if (title == null) return content;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (_canGoBack)
+            IconButton(
+              tooltip: 'Previous webpage',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: _controller.goBack,
+            ),
+        ],
+      ),
+      body: content,
+    );
+  }
+
+  Widget _content() => Stack(
+    children: [
+      WebViewWidget(controller: _controller),
+      if (_failed)
+        Positioned.fill(
+          child: ColoredBox(
+            color: canvas,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Could not load this page.'),
+                  TextButton(onPressed: _retry, child: const Text('Try again')),
+                ],
               ),
             ),
-          )
-        else if (_progress < 100)
-          LinearProgressIndicator(value: _progress / 100),
-      ],
-    ),
+          ),
+        )
+      else if (_progress < 100)
+        LinearProgressIndicator(value: _progress / 100),
+    ],
   );
 }
 

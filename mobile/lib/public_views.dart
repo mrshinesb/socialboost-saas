@@ -4,13 +4,19 @@ import 'package:flutter/services.dart';
 import 'api.dart';
 import 'personal_pages.dart';
 import 'profile_editor.dart';
+import 'public_page.dart';
 import 'ui.dart';
 import 'web_page.dart';
 
 class PublicViews extends StatefulWidget {
-  const PublicViews({super.key, required this.api});
+  const PublicViews({
+    super.key,
+    required this.api,
+    this.openPage = openWebPage,
+  });
 
   final Api api;
+  final Future<void> Function(BuildContext, Api, Uri?, String) openPage;
 
   @override
   State<PublicViews> createState() => _PublicViewsState();
@@ -67,12 +73,13 @@ class _PublicViewsState extends State<PublicViews> {
     }
   }
 
-  Future<void> _editWiki(Json page) => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => MyWiki(api: widget.api, page: page),
-    ),
-  );
+  Future<void> _editPortfolio() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => EditPortfolio(api: widget.api)),
+    );
+    if (mounted) await _refresh();
+  }
 
   Future<void> _copyLink(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
@@ -85,7 +92,6 @@ class _PublicViewsState extends State<PublicViews> {
     required String? url,
     required VoidCallback edit,
     VoidCallback? view,
-    String? actionName,
   }) => Card(
     child: Padding(
       padding: const EdgeInsets.all(16),
@@ -114,13 +120,13 @@ class _PublicViewsState extends State<PublicViews> {
                 FilledButton(
                   onPressed:
                       view ??
-                      () => openWebPage(
+                      () => widget.openPage(
                         context,
                         widget.api,
                         Uri.tryParse(url),
                         title,
                       ),
-                  child: Text('View ${actionName ?? title.toLowerCase()}'),
+                  child: Text('View ${title.toLowerCase()}'),
                 ),
                 OutlinedButton(
                   onPressed: () => _copyLink(url),
@@ -129,7 +135,7 @@ class _PublicViewsState extends State<PublicViews> {
               ],
               TextButton(
                 onPressed: edit,
-                child: Text('Edit ${actionName ?? title.toLowerCase()}'),
+                child: Text('Edit ${title.toLowerCase()}'),
               ),
             ],
           ),
@@ -150,12 +156,7 @@ class _PublicViewsState extends State<PublicViews> {
           title: personal ? 'Portfolio' : 'Café menu',
           icon: personal ? Icons.collections_outlined : Icons.restaurant_menu,
           url: page['published'] == true ? page['public_url'] as String? : null,
-          view: () => openPortfolioPreview(
-            context,
-            widget.api,
-            title: personal ? 'Portfolio' : 'Café menu',
-          ),
-          edit: () => _editProfile(page),
+          edit: personal ? _editPortfolio : () => _editProfile(page),
         ),
         if (personal) ...[
           _pageCard(
@@ -163,15 +164,16 @@ class _PublicViewsState extends State<PublicViews> {
             icon: Icons.badge_outlined,
             url: page['visiting_card_url'] as String?,
             edit: () => _editCard(page),
-          ),
-          _pageCard(
-            title: wikiTitle(page),
-            actionName: 'wiki',
-            icon: Icons.menu_book_outlined,
-            url: page['wiki_published'] == true
-                ? page['wiki_url'] as String?
-                : null,
-            edit: () => _editWiki(page),
+            view: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => VisitingCardPreview(
+                  api: widget.api,
+                  page: page,
+                  viewOnly: true,
+                ),
+              ),
+            ),
           ),
         ],
       ];

@@ -112,6 +112,8 @@ return [
 
     'markdown' => ['paths' => [resource_path('views/emails')]],
 
+    'cloudfolio_support' => env('CLOUDFOLIO_SUPPORT_EMAIL', env('SOCIALBOOST_ADMIN_EMAIL')),
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'CloudFolio')),

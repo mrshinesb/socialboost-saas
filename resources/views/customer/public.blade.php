@@ -48,9 +48,6 @@
 @if(!isset($preview) && $page->category === 'personal' && $page->published)
     <nav class="public-profile-links" aria-label="{{ __('Personal pages') }}">
         <a href="{{ $page->visitingCardUrl() }}">{{ __('Visiting Card') }}</a>
-        @if($page->wiki_published && $page->user->hasPublicUsername())
-            <a href="{{ $page->wikiUrl() }}">{{ $page->wikiTitle() }}</a>
-        @endif
     </nav>
 @endif
 </body>

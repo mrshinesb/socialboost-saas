@@ -4,18 +4,19 @@
     @php
         $tabs = ['dashboard' => $page->cafe() ? 'My Shop' : 'Portfolio'];
         if ($page->category === 'personal') {
-            $tabs += ['visiting-card.manage' => 'Visiting Card', 'wiki.manage' => $page->wikiTitle()];
+            $tabs += ['visiting-card.manage' => 'Visiting Card'];
         }
         $tabs += [
             'profile' => $page->cafe() ? 'Profile' : 'Profile Settings',
             'qr' => 'My QR',
             'profile.views' => 'Profile views',
             'templates.index' => 'Templates',
+            'social-accounts.index' => 'Social accounts',
         ];
     @endphp
     <nav class="dashboard-tabs" aria-label="Dashboard">
         @foreach($tabs as $route => $label)
-            <a href="{{ route($route) }}" @if(request()->routeIs($route) || ($route === 'wiki.manage' && request()->routeIs('wiki.*', 'page.wiki'))) aria-current="page" @endif>{{ __($label) }}</a>
+            <a href="{{ route($route) }}" @if(request()->routeIs($route)) aria-current="page" @endif>{{ __($label) }}</a>
         @endforeach
     </nav>
     @if(session('saved'))<p role="status">{{ __(session('saved')) }}</p>@endif

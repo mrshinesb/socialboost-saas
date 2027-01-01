@@ -26,5 +26,10 @@
     </div>
 </header>
 @yield('content')
+<footer class="wrap customer-footer">
+    <a href="{{ route('customer.privacy') }}">{{ __('Privacy policy') }}</a>
+    <a href="{{ route('customer.support') }}">{{ __('Support') }}</a>
+    <a href="{{ route('customer.deletion') }}">{{ __('Delete account') }}</a>
+</footer>
 </body>
 </html>

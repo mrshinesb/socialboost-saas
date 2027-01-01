@@ -7,8 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:socialboost_mobile/api.dart';
 import 'package:socialboost_mobile/main.dart';
+import 'package:socialboost_mobile/personal_pages.dart';
 import 'package:socialboost_mobile/profile_views.dart';
 import 'package:socialboost_mobile/public_page.dart';
+import 'package:socialboost_mobile/public_views.dart';
 import 'package:socialboost_mobile/web_page.dart';
 
 http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
@@ -18,6 +20,146 @@ http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('Edit portfolio shows template choices and inline edit controls', (tester) async {
+    var active = 1;
+    final api = Api(
+      Uri.parse('https://cloudfolio.example/api/v1'),
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/page':
+            return jsonResponse({
+              'data': {
+                'category': 'personal',
+                'display_name': 'Alex Studio',
+                'headline': 'Designer',
+                'published': false,
+                'template_id': active,
+              },
+            });
+          case '/api/v1/preferences':
+            return jsonResponse({'languages': {}, 'currencies': {}});
+          case '/api/v1/templates':
+            return jsonResponse({
+              'active_template_id': active,
+              'data': [
+                {'id': 1, 'name': 'Classic', 'can_apply': true, 'price_minor': 0},
+                {'id': 2, 'name': 'Editorial', 'can_apply': true, 'price_minor': 0},
+                {'id': 3, 'name': 'Locked template', 'can_apply': false, 'price_minor': 1000},
+              ],
+            });
+          case '/api/v1/templates/2':
+            expect(request.method, 'POST');
+            expect(jsonDecode(request.body), {'action': 'apply', 'price_minor': 0});
+            active = 2;
+            return jsonResponse({'data': {'template_id': active}});
+          case '/api/v1/page/items':
+            return jsonResponse({
+              'data': [{'id': 7, 'title': 'First project'}],
+              'current_page': 1,
+              'last_page': 1,
+            });
+          default:
+            return jsonResponse({'message': 'Not found'}, 404);
+        }
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PublicViews(api: api))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit portfolio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit portfolio page'), findsOneWidget);
+    expect(find.text('Alex Studio'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<Object>));
+    await tester.pumpAndSettle();
+    expect(find.text('Locked template'), findsNothing);
+    await tester.tap(find.text('Editorial').last);
+    await tester.pumpAndSettle();
+    expect(active, 2);
+    expect(find.text('Editorial'), findsOneWidget);
+    await tester.tap(find.text('Edit portfolio details'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Edit portfolio details'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final editProject = find.byTooltip('Edit project');
+    await tester.ensureVisible(editProject);
+    await tester.tap(editProject);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Edit project'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Public View opens published links and the printable card preview',
+    (tester) async {
+      const origin = 'https://cloudfolio.example';
+      const page = '$origin/alex';
+      final opened = <String>[];
+      var requests = 0;
+      final api = Api(
+        Uri.parse('$origin/api/v1'),
+        client: MockClient((request) async {
+          if (request.url.path == '/api/v1/page/visiting-card/qr.png') {
+            return http.Response.bytes(
+              base64Decode(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+              ),
+              200,
+            );
+          }
+          expect(request.url.path, '/api/v1/page');
+          requests++;
+          return jsonResponse({
+            'data': {
+              'category': 'personal',
+              'published': true,
+              'public_url': page,
+              'owner_preview_url': '$origin/p/123/preview',
+              'visiting_card_url': '$page/visitingcard',
+              'visiting_card_artwork': <String, String>{},
+              'wiki_published': true,
+              'wiki_url': '$page/wiki',
+            },
+          });
+        }),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PublicViews(
+              api: api,
+              openPage: (_, _, url, _) async => opened.add(url.toString()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['View portfolio', 'View visiting card']) {
+        final button = find.widgetWithText(FilledButton, label);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        if (label == 'View visiting card') {
+          expect(find.text('FRONT'), findsOneWidget);
+          expect(find.text('BACK'), findsOneWidget);
+          expect(find.widgetWithText(AppBar, 'Visiting Card'), findsOneWidget);
+          await tester.tap(find.widgetWithText(TextButton, 'OK'));
+          await tester.pumpAndSettle();
+          expect(button, findsOneWidget);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+          await tester.pumpAndSettle();
+          expect(button, findsOneWidget);
+        }
+      }
+      expect(find.text('View wiki'), findsNothing);
+      expect(opened, [page]);
+      expect(requests, 1);
+    },
+  );
+
   test(
     'tab snapshots share requests and refresh after an edit or sign-in',
     () async {
@@ -51,7 +193,7 @@ void main() {
   );
 
   testWidgets(
-    'personal users can open Visiting Card and save an entry in their wiki',
+    'personal navigation hides Wiki without changing its existing editor',
     (tester) async {
       final entries = <Json>[];
       var selectedCard = 'studio';
@@ -131,9 +273,15 @@ void main() {
       expect(find.text('Portfolio'), findsOneWidget);
       expect(find.text('Upload profile video'), findsNothing);
       expect(
-        tester.getTopLeft(find.text('Visiting Card')).dy,
-        lessThan(tester.getTopLeft(find.text('alex Wiki')).dy),
+        tester.getTopLeft(find.text('Portfolio')).dy,
+        lessThan(tester.getTopLeft(find.text('Visiting Card')).dy),
       );
+      await tester.tap(find.widgetWithText(ListTile, 'Portfolio'));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish your page to open it here.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('alex Wiki'), findsNothing);
       await tester.tap(find.text('Visiting Card'));
       await tester.pumpAndSettle();
       expect(
@@ -148,7 +296,17 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('alex Wiki'));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MyWiki(
+            api: api,
+            page: {
+              'wiki_title': 'alex Wiki',
+              'wiki_url': 'https://cloudfolio.example/alex/wiki',
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('New entry'));
       await tester.pumpAndSettle();
@@ -341,8 +499,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Portfolio'), findsOneWidget);
     expect(find.text('Visiting Card'), findsOneWidget);
-    expect(find.text('alex Wiki'), findsOneWidget);
-    expect(find.text('Edit wiki'), findsOneWidget);
+    expect(find.text('alex Wiki'), findsNothing);
+    expect(find.text('Edit wiki'), findsNothing);
   });
 
   test(

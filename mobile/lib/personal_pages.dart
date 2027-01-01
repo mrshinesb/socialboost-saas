@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 // The standard card renderer remains available for future template variants.
@@ -20,6 +19,26 @@ import 'web_page.dart';
 import 'workspace.dart';
 
 String wikiTitle(Json page) => page['wiki_title'] as String? ?? 'Wiki';
+
+const _cardActionBlue = Color(0xff0b57d0);
+
+AppBar _visitingCardAppBar(
+  BuildContext context, {
+  List<Widget> actions = const [],
+}) => AppBar(
+  title: const Text('Visiting Card'),
+  backgroundColor: const Color(0xfff0f4f9),
+  foregroundColor: const Color(0xff202124),
+  surfaceTintColor: Colors.transparent,
+  leading: Navigator.of(context).canPop()
+      ? IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+        )
+      : null,
+  actions: actions,
+);
 
 class VisitingCard extends StatefulWidget {
   const VisitingCard({
@@ -47,7 +66,7 @@ class _VisitingCardState extends State<VisitingCard> {
     builder: (context, snapshot) {
       if (snapshot.hasData) return _card(context, snapshot.requireData);
       return Scaffold(
-        appBar: AppBar(title: const Text('Visiting Card')),
+        appBar: _visitingCardAppBar(context),
         body: Center(
           child: snapshot.hasError
               ? OutlinedButton(
@@ -67,8 +86,8 @@ class _VisitingCardState extends State<VisitingCard> {
     final page = widget.page;
     final url = page['visiting_card_url'] as String?;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Visiting Card'),
+      appBar: _visitingCardAppBar(
+        context,
         actions: [
           IconButton(
             tooltip: 'Save as PDF or print',
@@ -77,7 +96,7 @@ class _VisitingCardState extends State<VisitingCard> {
                 : () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => _VisitingCardPrintScreen(
+                      builder: (_) => VisitingCardPreview(
                         api: api,
                         page: page,
                         artwork: artwork,
@@ -93,7 +112,7 @@ class _VisitingCardState extends State<VisitingCard> {
                 : () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => _VisitingCardPrintScreen(
+                      builder: (_) => VisitingCardPreview(
                         api: api,
                         page: page,
                         artwork: artwork,
@@ -168,7 +187,7 @@ class _VisitingCardState extends State<VisitingCard> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.icon(
+                OutlinedButton.icon(
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: url));
                     if (context.mounted) {
@@ -178,11 +197,15 @@ class _VisitingCardState extends State<VisitingCard> {
                   icon: const Icon(Icons.copy),
                   label: const Text('Copy card link'),
                 ),
-                OutlinedButton.icon(
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _cardActionBlue,
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => _VisitingCardPrintScreen(
+                      builder: (_) => VisitingCardPreview(
                         api: api,
                         page: page,
                         artwork: artwork,
@@ -202,45 +225,54 @@ class _VisitingCardState extends State<VisitingCard> {
   }
 }
 
-class _VisitingCardPrintScreen extends StatefulWidget {
-  const _VisitingCardPrintScreen({
+class VisitingCardPreview extends StatefulWidget {
+  const VisitingCardPreview({
+    super.key,
     required this.api,
     required this.page,
-    required this.artwork,
+    this.artwork,
     this.share = false,
+    this.viewOnly = false,
   });
 
   final Api api;
   final Json page;
-  final CardArtwork artwork;
+  final CardArtwork? artwork;
   final bool share;
+  final bool viewOnly;
 
   @override
-  State<_VisitingCardPrintScreen> createState() =>
-      _VisitingCardPrintScreenState();
+  State<VisitingCardPreview> createState() => _VisitingCardPreviewState();
 }
 
-class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
+class _VisitingCardPreviewState extends State<VisitingCardPreview> {
   final _previewKey = GlobalKey();
-  late final _qrImage = widget.artwork.qr == null
-      ? widget.api.media('/page/visiting-card/qr.png').then(MemoryImage.new)
-      : Future.value(widget.artwork.qr!);
+  late Future<CardArtwork> _artwork = _loadArtwork();
+  late final Future<MemoryImage> _qrImage = _loadQr();
   bool _submitting = false;
 
-  Future<Uint8List> _capturePreview() async {
+  Future<CardArtwork> _loadArtwork() async =>
+      widget.artwork ?? await CardArtwork.load(widget.api, widget.page);
+
+  Future<MemoryImage> _loadQr() async =>
+      (await _artwork).qr ??
+      MemoryImage(await widget.api.media('/page/visiting-card/qr.png'));
+
+  Future<Uint8List> _capturePreview(CardArtwork artwork) async {
     final qrImage = await _qrImage;
     if (!mounted) throw StateError('The card preview was closed.');
     var imageFailed = false;
     await Future.wait([
       for (final image in {
         qrImage,
-        ?widget.artwork.forSide(back: false),
-        ?widget.artwork.forSide(back: true),
+        ?artwork.forSide(back: false),
+        ?artwork.forSide(back: true),
       })
         precacheImage(image, context, onError: (_, _) => imageFailed = true),
     ]);
-    if (imageFailed)
+    if (imageFailed) {
       throw StateError('A visiting card image could not be loaded.');
+    }
     await WidgetsBinding.instance.endOfFrame;
     final boundary =
         _previewKey.currentContext?.findRenderObject()
@@ -256,11 +288,11 @@ class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(CardArtwork artwork) async {
     if (_submitting) return;
     setState(() => _submitting = true);
     try {
-      final preview = pw.MemoryImage(await _capturePreview());
+      final preview = pw.MemoryImage(await _capturePreview(artwork));
       final document = pw.Document();
       const pageFormat = pdf.PdfPageFormat.a4;
       document.addPage(
@@ -298,23 +330,67 @@ class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    bottomNavigationBar: SafeArea(
-      minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-      child: FilledButton(
-        onPressed: _submitting ? null : _submit,
-        child: Text(
-          _submitting
-              ? 'Preparing…'
-              : widget.share
-              ? 'Share PDF'
-              : 'OK',
+  Widget build(BuildContext context) => FutureBuilder<CardArtwork>(
+    future: _artwork,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) return _preview(snapshot.requireData);
+      return Scaffold(
+        appBar: _appBar(),
+        body: Center(
+          child: snapshot.hasError
+              ? OutlinedButton(
+                  onPressed: () => setState(() {
+                    _artwork = _loadArtwork();
+                  }),
+                  child: const Text('Could not load card images. Retry'),
+                )
+              : const CircularProgressIndicator(),
         ),
-      ),
-    ),
+      );
+    },
+  );
+
+  AppBar _appBar() => _visitingCardAppBar(
+    context,
+    actions: [
+      if (widget.viewOnly)
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: TextButton(
+            style: TextButton.styleFrom(foregroundColor: _cardActionBlue),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ),
+    ],
+  );
+
+  Widget _preview(CardArtwork artwork) => Scaffold(
+    backgroundColor: Colors.white,
+    appBar: _appBar(),
+    bottomNavigationBar: widget.viewOnly
+        ? null
+        : SafeArea(
+            minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            child: FilledButton(
+              style: widget.share
+                  ? FilledButton.styleFrom(
+                      backgroundColor: _cardActionBlue,
+                      foregroundColor: Colors.white,
+                    )
+                  : null,
+              onPressed: _submitting ? null : () => _submit(artwork),
+              child: Text(
+                _submitting
+                    ? 'Preparing…'
+                    : widget.share
+                    ? 'Share PDF'
+                    : 'OK',
+              ),
+            ),
+          ),
     body: SafeArea(
-      bottom: false,
+      bottom: widget.viewOnly,
       child: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
@@ -341,7 +417,7 @@ class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
                       _PrintCardThumbnail(
                         child: _RamBlackGoldCard(
                           page: widget.page,
-                          artwork: widget.artwork,
+                          artwork: artwork,
                         ),
                       ),
                       const SizedBox(height: 22),
@@ -359,7 +435,7 @@ class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
                         child: _RamBlackGoldCard(
                           page: widget.page,
                           back: true,
-                          artwork: widget.artwork,
+                          artwork: artwork,
                         ),
                       ),
                       const SizedBox(height: 22),
@@ -814,87 +890,87 @@ class _RamBlackGoldCard extends StatelessWidget {
                 child: SizedBox(
                   width: constraints.maxWidth,
                   child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                portrait,
-                const SizedBox(height: 20),
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: white,
-                    fontSize: 48,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.3,
-                  ),
-                ),
-                if (headline.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    headline,
-                    style: const TextStyle(
-                      color: gold,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-                if (bio.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    bio,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: white,
-                      fontSize: 18,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                Container(height: 2, width: 350, color: gold),
-                const SizedBox(height: 13),
-                Text(
-                  brands,
-                  style: const TextStyle(
-                    color: white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (address.isNotEmpty || location.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    [
-                      address,
-                      location,
-                    ].where((value) => value.isNotEmpty).join('  •  '),
-                    style: const TextStyle(color: white, fontSize: 18),
-                  ),
-                ],
-                if (phone.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    phone,
-                    style: const TextStyle(color: white, fontSize: 17),
-                  ),
-                ],
-                if (website.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    website,
-                    maxLines: 1,
-                    style: const TextStyle(color: white, fontSize: 17),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  tagline,
-                  style: const TextStyle(color: gold, fontSize: 18),
-                ),
-              ],
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      portrait,
+                      const SizedBox(height: 20),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: white,
+                          fontSize: 48,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.3,
+                        ),
+                      ),
+                      if (headline.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          headline,
+                          style: const TextStyle(
+                            color: gold,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                      if (bio.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          bio,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 18,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      Container(height: 2, width: 350, color: gold),
+                      const SizedBox(height: 13),
+                      Text(
+                        brands,
+                        style: const TextStyle(
+                          color: white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (address.isNotEmpty || location.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          [
+                            address,
+                            location,
+                          ].where((value) => value.isNotEmpty).join('  •  '),
+                          style: const TextStyle(color: white, fontSize: 18),
+                        ),
+                      ],
+                      if (phone.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          phone,
+                          style: const TextStyle(color: white, fontSize: 17),
+                        ),
+                      ],
+                      if (website.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          website,
+                          maxLines: 1,
+                          style: const TextStyle(color: white, fontSize: 17),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Text(
+                        tagline,
+                        style: const TextStyle(color: gold, fontSize: 18),
+                      ),
+                    ],
                   ),
                 ),
               ),
