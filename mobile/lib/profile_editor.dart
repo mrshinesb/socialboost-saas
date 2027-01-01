@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'card_artwork.dart';
 import 'ui.dart';
 
 Future<bool> editProfile(
   BuildContext context,
   Api api,
   Json page,
-  Json languages,
-) async {
+  Json languages, {
+  bool visitingCard = false,
+}) async {
+  final initialArtwork = visitingCard
+      ? await CardArtwork.load(api, page)
+      : const CardArtwork();
+  if (!context.mounted) return false;
+  CardArtwork? updatedArtwork;
   final data = <String, dynamic>{
     'published': page['published'],
     'public_language': page['public_language'],
@@ -16,9 +23,14 @@ Future<bool> editProfile(
   return edit(
     context,
     Editor(
-      title: 'Edit public page',
+      title: visitingCard ? 'Edit card details' : 'Edit public page',
       content: Column(
         children: [
+          if (visitingCard)
+            CardArtworkFields(
+              initial: initialArtwork,
+              onChanged: (value) => updatedArtwork = value,
+            ),
           field(
             'Display name',
             (v) => data['display_name'] = v,
@@ -102,7 +114,10 @@ Future<bool> editProfile(
           ),
         ],
       ),
-      save: () async => api.request('/page', method: 'PUT', body: data),
+      save: () async {
+        await api.request('/page', method: 'PUT', body: data);
+        await updatedArtwork?.save(api, page);
+      },
     ),
   );
 }

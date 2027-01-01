@@ -40,9 +40,23 @@ class _PublicPageState extends State<PublicPage> {
     }
   }
 
-  Future<void> _profile(Json page, Json languages) async {
-    final saved = await editProfile(context, widget.api, page, languages);
-    if (mounted && saved) await _refresh();
+  Future<void> _profile(
+    Json page,
+    Json languages, {
+    bool visitingCard = false,
+  }) async {
+    try {
+      final saved = await editProfile(
+        context,
+        widget.api,
+        page,
+        languages,
+        visitingCard: visitingCard,
+      );
+      if (mounted && saved) await _refresh();
+    } catch (error) {
+      if (mounted) notice(context, error);
+    }
   }
 
   Future<void> _switchCategory(bool cafe) async {
@@ -186,7 +200,11 @@ class _PublicPageState extends State<PublicPage> {
                     ),
                   );
                   if (mounted && editProfile == true) {
-                    await _profile(page, data.preferences['languages'] as Json);
+                    await _profile(
+                      page,
+                      data.preferences['languages'] as Json,
+                      visitingCard: true,
+                    );
                   }
                 },
               ),

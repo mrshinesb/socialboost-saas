@@ -33,7 +33,7 @@ class _PublicViewsState extends State<PublicViews> {
     }
   }
 
-  Future<void> _editProfile(Json page) async {
+  Future<void> _editProfile(Json page, {bool visitingCard = false}) async {
     try {
       final preferences = await widget.api.snapshot('/preferences');
       if (!mounted) return;
@@ -42,6 +42,7 @@ class _PublicViewsState extends State<PublicViews> {
         widget.api,
         page,
         preferences['languages'] as Json,
+        visitingCard: visitingCard,
       );
       if (mounted && saved) await _refresh();
     } catch (error) {
@@ -61,7 +62,9 @@ class _PublicViewsState extends State<PublicViews> {
         ),
       ),
     );
-    if (mounted && editDetails == true) await _editProfile(page);
+    if (mounted && editDetails == true) {
+      await _editProfile(page, visitingCard: true);
+    }
   }
 
   Future<void> _editWiki(Json page) => Navigator.push<void>(

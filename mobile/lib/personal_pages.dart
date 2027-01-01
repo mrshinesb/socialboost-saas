@@ -1,12 +1,19 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 // The standard card renderer remains available for future template variants.
 // ignore_for_file: unused_element
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart' as pdf;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import 'api.dart';
+import 'card_artwork.dart';
 import 'personal_templates.dart';
 import 'ui.dart';
 import 'web_page.dart';
@@ -32,9 +39,30 @@ class VisitingCard extends StatefulWidget {
 
 class _VisitingCardState extends State<VisitingCard> {
   bool _showBack = false;
+  late Future<CardArtwork> _artwork = CardArtwork.load(widget.api, widget.page);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<CardArtwork>(
+    future: _artwork,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) return _card(context, snapshot.requireData);
+      return Scaffold(
+        appBar: AppBar(title: const Text('Visiting Card')),
+        body: Center(
+          child: snapshot.hasError
+              ? OutlinedButton(
+                  onPressed: () => setState(() {
+                    _artwork = CardArtwork.load(widget.api, widget.page);
+                  }),
+                  child: const Text('Could not load card images. Retry'),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    },
+  );
+
+  Widget _card(BuildContext context, CardArtwork artwork) {
     final api = widget.api;
     final page = widget.page;
     final url = page['visiting_card_url'] as String?;
@@ -43,14 +71,34 @@ class _VisitingCardState extends State<VisitingCard> {
         title: const Text('Visiting Card'),
         actions: [
           IconButton(
+            tooltip: 'Save as PDF or print',
+            onPressed: url == null
+                ? null
+                : () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _VisitingCardPrintScreen(
+                        api: api,
+                        page: page,
+                        artwork: artwork,
+                      ),
+                    ),
+                  ),
+            icon: const Icon(Icons.save_alt_outlined),
+          ),
+          IconButton(
             tooltip: 'Print or save as PDF',
             onPressed: url == null
                 ? null
-                : () => openWebPage(
+                : () => Navigator.push<void>(
                     context,
-                    api,
-                    Uri.tryParse(url),
-                    'Print visiting card',
+                    MaterialPageRoute(
+                      builder: (_) => _VisitingCardPrintScreen(
+                        api: api,
+                        page: page,
+                        artwork: artwork,
+                      ),
+                    ),
                   ),
             icon: const Icon(Icons.print_outlined),
           ),
@@ -63,7 +111,11 @@ class _VisitingCardState extends State<VisitingCard> {
             child: FittedBox(
               alignment: Alignment.topLeft,
               fit: BoxFit.contain,
-              child: _RamBlackGoldCard(page: page, back: _showBack),
+              child: _RamBlackGoldCard(
+                page: page,
+                back: _showBack,
+                artwork: artwork,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -126,14 +178,20 @@ class _VisitingCardState extends State<VisitingCard> {
                   icon: const Icon(Icons.copy),
                   label: const Text('Copy card link'),
                 ),
-                OutlinedButton(
-                  onPressed: () => openWebPage(
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push<void>(
                     context,
-                    api,
-                    Uri.tryParse(url),
-                    'Visiting Card',
+                    MaterialPageRoute(
+                      builder: (_) => _VisitingCardPrintScreen(
+                        api: api,
+                        page: page,
+                        artwork: artwork,
+                        share: true,
+                      ),
+                    ),
                   ),
-                  child: const Text('Open card'),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Share PDF'),
                 ),
               ],
             ),
@@ -142,6 +200,342 @@ class _VisitingCardState extends State<VisitingCard> {
       ),
     );
   }
+}
+
+class _VisitingCardPrintScreen extends StatefulWidget {
+  const _VisitingCardPrintScreen({
+    required this.api,
+    required this.page,
+    required this.artwork,
+    this.share = false,
+  });
+
+  final Api api;
+  final Json page;
+  final CardArtwork artwork;
+  final bool share;
+
+  @override
+  State<_VisitingCardPrintScreen> createState() =>
+      _VisitingCardPrintScreenState();
+}
+
+class _VisitingCardPrintScreenState extends State<_VisitingCardPrintScreen> {
+  final _previewKey = GlobalKey();
+  late final _qrImage = widget.api
+      .media('/page/visiting-card/qr.png')
+      .then(MemoryImage.new);
+  bool _submitting = false;
+
+  Future<Uint8List> _capturePreview() async {
+    final qrImage = await _qrImage;
+    if (!mounted) throw StateError('The card preview was closed.');
+    var imageFailed = false;
+    await Future.wait([
+      for (final image in {
+        qrImage,
+        ?widget.artwork.forSide(back: false),
+        ?widget.artwork.forSide(back: true),
+      })
+        precacheImage(image, context, onError: (_, _) => imageFailed = true),
+    ]);
+    if (imageFailed)
+      throw StateError('A visiting card image could not be loaded.');
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary =
+        _previewKey.currentContext?.findRenderObject()
+            as RenderRepaintBoundary?;
+    if (boundary == null) throw StateError('Card preview is not ready.');
+    final image = await boundary.toImage(pixelRatio: 3);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw StateError('Could not render card preview.');
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final preview = pw.MemoryImage(await _capturePreview());
+      final document = pw.Document();
+      const pageFormat = pdf.PdfPageFormat.a4;
+      document.addPage(
+        pw.Page(
+          pageFormat: pageFormat,
+          margin: const pw.EdgeInsets.all(24),
+          build: (_) =>
+              pw.Center(child: pw.Image(preview, fit: pw.BoxFit.contain)),
+        ),
+      );
+      final bytes = await document.save();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (widget.share) {
+        final box = context.findRenderObject() as RenderBox;
+        await Printing.sharePdf(
+          bytes: bytes,
+          filename: 'visiting-card.pdf',
+          bounds: box.localToGlobal(Offset.zero) & box.size,
+        );
+      } else {
+        await Printing.layoutPdf(
+          name: 'visiting-card.pdf',
+          format: pageFormat,
+          onLayout: (_) => bytes,
+        );
+      }
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) notice(context, error);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    bottomNavigationBar: SafeArea(
+      minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+      child: FilledButton(
+        onPressed: _submitting ? null : _submit,
+        child: Text(
+          _submitting
+              ? 'Preparing…'
+              : widget.share
+              ? 'Share PDF'
+              : 'OK',
+        ),
+      ),
+    ),
+    body: SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 546),
+            child: RepaintBoundary(
+              key: _previewKey,
+              child: ColoredBox(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'FRONT',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                          color: Color(0xff191a21),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _PrintCardThumbnail(
+                        child: _RamBlackGoldCard(
+                          page: widget.page,
+                          artwork: widget.artwork,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      const Text(
+                        'BACK',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                          color: Color(0xff191a21),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _PrintCardThumbnail(
+                        child: _RamBlackGoldCard(
+                          page: widget.page,
+                          back: true,
+                          artwork: widget.artwork,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Center(
+                        child: Container(
+                          width: 108,
+                          height: 108,
+                          padding: const EdgeInsets.all(9),
+                          color: const Color(0xffa8dc83),
+                          child: FutureBuilder<MemoryImage>(
+                            future: _qrImage,
+                            builder: (context, snapshot) {
+                              if (snapshot.hasError) {
+                                return const Icon(Icons.broken_image_outlined);
+                              }
+                              final qrImage = snapshot.data;
+                              if (qrImage == null) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              return Image(
+                                image: qrImage,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.none,
+                                errorBuilder: (_, _, _) =>
+                                    const Icon(Icons.broken_image_outlined),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PrintCardThumbnail extends StatelessWidget {
+  const _PrintCardThumbnail({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: AspectRatio(
+      aspectRatio: 16 / 9,
+      child: FittedBox(fit: BoxFit.cover, child: child),
+    ),
+  );
+}
+
+class _VisitingCardSaveScreen extends StatelessWidget {
+  const _VisitingCardSaveScreen({
+    required this.api,
+    required this.page,
+    required this.url,
+  });
+
+  final Api api;
+  final Json page;
+  final String url;
+
+  Future<void> _save(BuildContext context) =>
+      openWebPage(context, api, Uri.tryParse(url), 'Save visiting card page');
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xffeaf8ff), Color(0xffffe6f2)],
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              width: 520,
+              padding: const EdgeInsets.fromLTRB(28, 26, 28, 30),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x22000000),
+                    blurRadius: 28,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'Saving Visiting Card',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'FRONT',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _PrintCardThumbnail(child: _RamBlackGoldCard(page: page)),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'BACK',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _PrintCardThumbnail(
+                    child: _RamBlackGoldCard(page: page, back: true),
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      padding: const EdgeInsets.all(5),
+                      color: const Color(0xffa8dc83),
+                      child: PrivateImage(
+                        api: api,
+                        path: '/page/visiting-card/qr.png',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    onPressed: () => _save(context),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    child: const Text('Save'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class MyWiki extends StatefulWidget {
@@ -346,15 +740,33 @@ class _StandardVisitingCard extends StatelessWidget {
 }
 
 class _RamBlackGoldCard extends StatelessWidget {
-  const _RamBlackGoldCard({required this.page, this.back = false});
+  const _RamBlackGoldCard({
+    required this.page,
+    this.back = false,
+    this.artwork = const CardArtwork(),
+  });
   final Json page;
   final bool back;
+  final CardArtwork artwork;
 
   @override
   Widget build(BuildContext context) {
     const gold = Color(0xffd9b43a);
     const white = Color(0xfff7f7f7);
     final name = textValue(page['display_name']).toUpperCase();
+    final initials = name.trim().isEmpty
+        ? 'CF'
+        : name
+              .trim()
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((word) => word.characters.first)
+              .join();
+    final portrait = _CardPortrait(
+      image: artwork.forSide(back: back),
+      initials: initials,
+      size: back ? 180 : 58,
+    );
     final headline = textValue(page['headline']);
     final location = textValue(page['location']);
     final address = textValue(page['address']);
@@ -376,6 +788,7 @@ class _RamBlackGoldCard extends StatelessWidget {
         phone: phone,
         tagline: tagline,
         website: website,
+        portrait: portrait,
       );
     }
 
@@ -395,40 +808,7 @@ class _RamBlackGoldCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: gold,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const Text(
-                        'R',
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w900,
-                          height: .9,
-                        ),
-                      ),
-                      Positioned(
-                        right: 10,
-                        bottom: 10,
-                        child: Text(
-                          's',
-                          style: TextStyle(
-                            color: white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                portrait,
                 const SizedBox(height: 20),
                 Text(
                   name,
@@ -523,6 +903,7 @@ class _RamBlackGoldCardBack extends StatelessWidget {
     required this.phone,
     required this.tagline,
     required this.website,
+    required this.portrait,
   });
 
   final String address;
@@ -531,6 +912,7 @@ class _RamBlackGoldCardBack extends StatelessWidget {
   final String phone;
   final String tagline;
   final String website;
+  final Widget portrait;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -542,62 +924,116 @@ class _RamBlackGoldCardBack extends StatelessWidget {
         height: 450,
         color: const Color(0xff090909),
         padding: const EdgeInsets.fromLTRB(58, 52, 58, 42),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Row(
           children: [
-            const Text(
-              'CONTACT',
-              style: TextStyle(
-                color: Color(0xffd9b43a),
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 4,
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  brands,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xfff7f7f7),
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'CONTACT',
+                    style: TextStyle(
+                      color: Color(0xffd9b43a),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 4,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                for (final value in [phone, address, location, website])
-                  if (value.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        value,
-                        maxLines: 1,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        brands,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xfff7f7f7),
-                          fontSize: 20,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      for (final value in [phone, address, location, website])
+                        if (value.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xfff7f7f7),
+                                fontSize: 20,
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
+                  Text(
+                    tagline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xffd9b43a),
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
                     ),
-              ],
-            ),
-            Text(
-              tagline,
-              style: const TextStyle(
-                color: Color(0xffd9b43a),
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 30),
+            portrait,
           ],
         ),
       ),
     ),
   );
+}
+
+class _CardPortrait extends StatelessWidget {
+  const _CardPortrait({
+    required this.image,
+    required this.initials,
+    required this.size,
+  });
+
+  final MemoryImage? image;
+  final String initials;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Center(
+      child: Text(
+        initials,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: const Color(0xff090909),
+          fontSize: size * .42,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+    final photo = image;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: SizedBox.square(
+        dimension: size,
+        child: ColoredBox(
+          color: const Color(0xffd9b43a),
+          child: photo == null
+              ? fallback
+              : Image(
+                  image: photo,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback,
+                ),
+        ),
+      ),
+    );
+  }
 }
 
 class _CardDetails extends StatelessWidget {

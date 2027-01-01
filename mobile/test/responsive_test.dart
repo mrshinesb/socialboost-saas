@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:socialboost_mobile/api.dart';
+import 'package:socialboost_mobile/card_artwork.dart';
 import 'package:socialboost_mobile/main.dart';
 
 const _origin = 'https://cloudfolio.example';
@@ -33,6 +35,7 @@ http.Response _fixture(http.Request request) {
     },
     '/api/v1/page' => {
       'data': {
+        'id': 42,
         'category': 'personal',
         'published': true,
         'display_name': _account['name'],
@@ -78,7 +81,7 @@ http.Response _fixture(http.Request request) {
   if (data == null) {
     return http.Response.bytes(
       base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0gAAAABJRU5ErkJggg==',
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
       ),
       200,
       headers: {'content-type': 'image/png'},
@@ -110,6 +113,68 @@ Future<void> _open(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('Share PDF exports the full visiting card preview', (tester) async {
+    _configureViewport(tester, const Size(320, 640));
+    final api = Api(
+      Uri.parse('$_origin/api/v1'),
+      client: MockClient((r) async => _fixture(r)),
+    );
+    FlutterSecureStorage.setMockInitialValues({
+      'session:${api.base}': 'layout-preview',
+    });
+    final artworkBytes = _fixture(
+      http.Request('GET', api.endpoint('/page/visiting-card/qr.png')),
+    ).bodyBytes;
+    await CardArtwork({
+      CardImageSlot.logo: MemoryImage(artworkBytes),
+      CardImageSlot.back: MemoryImage(artworkBytes),
+    }).save(api, {'id': 42});
+    const channel = MethodChannel('net.nfet.printing');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? shared;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      shared = call;
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(CloudFolio(api: api));
+    await tester.pumpAndSettle();
+    await _open(tester, 'Page');
+    await _open(tester, 'Visiting Card');
+    await _open(tester, 'Share PDF');
+    final photoSizes = tester.widgetList<Image>(find.byType(Image))
+        .where((image) => image.fit == BoxFit.cover)
+        .map((image) => tester.getSize(find.byWidget(image)).width);
+    expect(photoSizes, [58.0, 180.0]);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Share PDF'),
+    );
+    await tester.runAsync(() async {
+      button.onPressed!();
+      for (var frame = 0; frame < 100 && shared == null; frame++) {
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(
+        shared,
+        isNotNull,
+        reason: tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(' | '),
+      );
+      final call = shared!;
+      expect(call.method, 'sharePdf');
+      expect(call.arguments['name'], 'visiting-card.pdf');
+      final bytes = call.arguments['doc'] as Uint8List;
+      expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Visiting Card'), findsOneWidget);
+    await _open(tester, 'Edit card details');
+    expect(find.text('User logo'), findsOneWidget);
+    expect(find.text('Front logo'), findsOneWidget);
+    expect(find.text('Back photo'), findsOneWidget);
+  });
+
   testWidgets('registration fits a small phone with large text', (
     tester,
   ) async {
@@ -159,6 +224,27 @@ void main() {
           'Manage projects',
         ]) {
           await _open(tester, screen);
+          if (screen == 'Visiting Card') {
+            for (final (action, submitLabel) in [
+              (find.byTooltip('Save as PDF or print'), 'OK'),
+              (find.byTooltip('Print or save as PDF'), 'OK'),
+              (find.text('Share PDF'), 'Share PDF'),
+            ]) {
+              await tester.ensureVisible(action);
+              await tester.pumpAndSettle();
+              await tester.tap(action);
+              await tester.pumpAndSettle();
+              expect(find.text('FRONT'), findsOneWidget);
+              expect(find.text('BACK'), findsOneWidget);
+              expect(
+                find.widgetWithText(FilledButton, submitLabel).hitTestable(),
+                findsOneWidget,
+              );
+              expect(tester.takeException(), isNull);
+              await tester.binding.handlePopRoute();
+              await tester.pumpAndSettle();
+            }
+          }
           await tester.pageBack();
           await tester.pumpAndSettle();
         }
