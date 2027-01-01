@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="{{ app()->getLocale() }}">
 <head>
-    <link rel="icon" type="image/png" href="{{ app(AppServicesBranding::class)->url() }}">
+    <link rel="icon" type="image/png" href="{{ app(\App\Services\Branding::class)->url() }}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $page->display_name }} · {{ __('Visiting Card') }}</title>
