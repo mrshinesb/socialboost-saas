@@ -78,7 +78,13 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->pages()->firstOrCreate(
             ['category' => $this->category],
-            ['public_id' => Str::uuid()->toString(), 'display_name' => $this->name]
+            [
+                'public_id' => Str::uuid()->toString(),
+                'display_name' => $this->name,
+                'headline' => '',
+                'bio' => '',
+                'location' => '',
+            ]
         );
     }
 

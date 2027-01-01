@@ -10,54 +10,89 @@ class Settings extends StatelessWidget {
     required this.api,
     required this.user,
     required this.signOut,
+    this.openAdPrivacy,
   });
   final Api api;
   final Json user;
   final Future<void> Function() signOut;
+  final VoidCallback? openAdPrivacy;
 
   @override
   Widget build(BuildContext context) => ScreenList(
     children: [
-      Heading(textValue(user['name']), subtitle: textValue(user['email'])),
-      ActionCard(
-        icon: Icons.palette_outlined,
-        title: 'Page templates',
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => Templates(api: api)),
-        ),
+      PageHeader(
+        title: textValue(user['name']),
+        subtitle: textValue(user['email']),
+        icon: Icons.settings_outlined,
       ),
-      ActionCard(
-        icon: Icons.receipt_long_outlined,
-        title: 'Plans and subscription',
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => Plans(api: api)),
-        ),
+      const SizedBox(height: 24),
+      const Heading('Preferences'),
+      ActionGroup(
+        actions: [
+          ActionTile(
+            icon: Icons.palette_outlined,
+            title: 'Page templates',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => Templates(api: api)),
+            ),
+          ),
+          ActionTile(
+            icon: Icons.receipt_long_outlined,
+            title: 'Plans and subscription',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => Plans(api: api)),
+            ),
+          ),
+          ActionTile(
+            icon: Icons.tune,
+            title: 'Language and currency',
+            onTap: () => _preferences(context),
+          ),
+        ],
       ),
-      ActionCard(
-        icon: Icons.tune,
-        title: 'Language and currency',
-        onTap: () => _preferences(context),
-      ),
-      for (final (label, path, icon) in [
-        ('Contact support', '/support/contact', Icons.help_outline),
-        ('Delete account', '/delete-account', Icons.person_remove_outlined),
-      ])
-        ActionCard(
-          icon: icon,
-          title: label,
-          onTap: () => openWebPage(context, api, api.base.resolve(path), label),
-        ),
-      ActionCard(
-        icon: Icons.privacy_tip_outlined,
-        title: 'Privacy policy',
-        onTap: () => openWebPage(
-          context,
-          api,
-          Uri.parse('https://privacy.sbglobal.uk/privacy.html'),
-          'Privacy policy',
-        ),
+      const SizedBox(height: 24),
+      const Heading('Support and privacy'),
+      ActionGroup(
+        actions: [
+          ActionTile(
+            icon: Icons.help_outline,
+            title: 'Contact support',
+            onTap: () => openWebPage(
+              context,
+              api,
+              api.base.resolve('/support/contact'),
+              'Contact support',
+            ),
+          ),
+          ActionTile(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy policy',
+            onTap: () => openWebPage(
+              context,
+              api,
+              Uri.parse('https://privacy.sbglobal.uk/privacy.html'),
+              'Privacy policy',
+            ),
+          ),
+          if (openAdPrivacy case final open?)
+            ActionTile(
+              icon: Icons.tune_rounded,
+              title: 'Ad privacy choices',
+              onTap: open,
+            ),
+          ActionTile(
+            icon: Icons.person_remove_outlined,
+            title: 'Delete account',
+            onTap: () => openWebPage(
+              context,
+              api,
+              api.base.resolve('/delete-account'),
+              'Delete account',
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 18),
       OutlinedButton.icon(
@@ -208,13 +243,15 @@ class _PlansState extends State<Plans> {
         return ScreenList(
           refresh: _refresh,
           children: [
-            Heading(
-              'Subscription',
+            PageHeader(
+              title: 'Subscription',
+              icon: Icons.receipt_long_outlined,
               subtitle: current == null
                   ? 'No active plan'
                   : 'Current plan · ${current['plan']['name']}',
             ),
-            if (pending != null)
+            if (pending != null) ...[
+              const SizedBox(height: 12),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.schedule),
@@ -225,7 +262,9 @@ class _PlansState extends State<Plans> {
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 24),
+            const Heading('Available plans'),
             for (final plan in data.plans)
               Card(
                 child: ListTile(
@@ -319,10 +358,7 @@ class _PlanRequestState extends State<_PlanRequest> {
       final result = await widget.api.object(
         '/subscription/checkout/${widget.plan['id']}',
         method: 'POST',
-        body: {
-          'provider': provider,
-          if (code.isNotEmpty) 'promo_code': code,
-        },
+        body: {'provider': provider, if (code.isNotEmpty) 'promo_code': code},
       );
       if (!mounted) return;
       final paid = await openCheckout(
@@ -575,7 +611,11 @@ class _TemplatesState extends State<Templates> {
       builder: (catalog) => ScreenList(
         refresh: _refresh,
         children: [
-          const Heading('Page templates'),
+          const PageHeader(
+            title: 'Page templates',
+            icon: Icons.palette_outlined,
+          ),
+          const SizedBox(height: 16),
           for (final design in rows(catalog['data']))
             Card(
               child: Padding(
@@ -617,16 +657,14 @@ class _TemplatesState extends State<Templates> {
                           ),
                         if (design['can_apply'] != true &&
                             (design['price_minor'] as num? ?? 0) > 0) ...[
-                          if ((catalog['gateways'] as Json?)?['stripe'] ==
-                              true)
+                          if ((catalog['gateways'] as Json?)?['stripe'] == true)
                             FilledButton(
                               onPressed: _busy
                                   ? null
                                   : () => _buy(design, 'stripe'),
                               child: const Text('Buy with Stripe'),
                             ),
-                          if ((catalog['gateways'] as Json?)?['paypal'] ==
-                              true)
+                          if ((catalog['gateways'] as Json?)?['paypal'] == true)
                             FilledButton(
                               onPressed: _busy
                                   ? null

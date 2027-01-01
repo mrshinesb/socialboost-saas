@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class PersonalPagesTest extends TestCase
@@ -50,7 +51,7 @@ class PersonalPagesTest extends TestCase
         $this->getJson('/api/v1/page/wiki')->assertOk()->assertJsonCount(0, 'data');
     }
 
-    public function test_visiting_card_only_shares_the_published_personal_profile(): void
+    public function test_visiting_card_only_shares_the_current_published_profile(): void
     {
         $owner = User::factory()->create(['category' => 'personal', 'username' => 'studio']);
         $page = $owner->currentPage();
@@ -71,13 +72,54 @@ class PersonalPagesTest extends TestCase
 
         $owner->switchCategory('cafe');
         $cafe = $owner->currentPage();
-        $cafe->update(['published' => true]);
-        $this->get($page->visitingCardUrl())->assertNotFound();
         $this->get($cafe->visitingCardUrl())->assertNotFound();
+        $cafe->update(['display_name' => 'Studio Café', 'published' => true]);
+        $this->get($cafe->visitingCardUrl())->assertOk()->assertSee('Studio Café')->assertDontSee('<Design>');
+        $this->get(route('page.legacy-card', ['page' => $page->public_id]))->assertNotFound();
+        $this->get(route('page.visiting-card-qr', ['page' => $page->public_id]))->assertNotFound();
 
         $this->signInAs($owner);
-        $this->getJson('/api/v1/page')->assertOk()->assertJsonPath('data.visiting_card_url', null);
-        $this->get('/api/v1/page/visiting-card/qr.png')->assertForbidden();
+        $this->getJson('/api/v1/page')->assertOk()->assertJsonPath('data.visiting_card_url', $cafe->visitingCardUrl());
+        $this->get('/api/v1/page/visiting-card/qr.png')->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_cafe_visiting_card_is_editable_on_web_and_mobile(): void
+    {
+        $owner = User::factory()->create(['category' => 'cafe', 'status' => 'active', 'username' => 'mycafe']);
+        $page = $owner->currentPage();
+        $logo = base64_encode(UploadedFile::fake()->image('logo.png', 32, 32)->get());
+        $artwork = 'data:image/png;base64,'.$logo;
+
+        $this->actingAs($owner)->get('/dashboard')->assertOk()
+            ->assertSee(route('visiting-card.manage'))->assertDontSee(route('wiki.manage'));
+        $this->get(route('visiting-card.manage'))->assertOk()->assertSee(route('visiting-card.preview-qr'));
+        $this->get(route('visiting-card.preview-qr'))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->put(route('visiting-card.artwork.update'), ['visiting_card_artwork' => ['logo' => $logo]])
+            ->assertRedirect(route('visiting-card.manage'));
+        $this->put(route('personal-templates.update', 'visiting-card'), ['template' => 'paper'])
+            ->assertRedirect(route('visiting-card.manage'));
+
+        $this->signInAs($owner);
+        $this->get('/api/v1/page/visiting-card/preview-qr.png')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->getJson('/api/v1/page')->assertOk()
+            ->assertJsonPath('data.visiting_card_artwork.logo', $artwork)
+            ->assertJsonPath('data.visiting_card_template', 'paper')
+            ->assertJsonPath('data.visiting_card_url', null);
+        $this->putJson('/api/v1/page', [
+            'display_name' => 'My Café', 'headline' => 'Coffee and pastries', 'bio' => 'Independent café',
+            'location' => 'Madrid', 'address' => 'Calle Mayor 1', 'phone' => '+34 555 0100',
+            'published' => true, 'visiting_card_artwork' => ['front' => $logo],
+        ])->assertOk()->assertJsonPath('data.visiting_card_artwork.front', $artwork);
+        $this->getJson('/api/v1/page/personal-templates')->assertOk()
+            ->assertJsonPath('data.visiting-card.selected', 'paper')->assertJsonMissingPath('data.wiki');
+        $this->putJson('/api/v1/page/personal-templates/wiki', ['template' => 'focus'])->assertForbidden();
+
+        $this->flushHeaders();
+        auth()->forgetGuards();
+        $this->get('/mycafe')->assertOk()->assertSee($page->visitingCardUrl());
+        $this->get($page->visitingCardUrl())->assertOk()->assertSee('Coffee and pastries')->assertSee($artwork);
+        $this->get(route('page.visiting-card-qr', ['page' => $page->public_id]))
+            ->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_named_card_and_wiki_routes_have_the_right_visibility(): void
@@ -145,7 +187,7 @@ class PersonalPagesTest extends TestCase
         $this->get('/alex/visitingcard')->assertOk()->assertSee('visiting-card--midnight');
 
         $this->signInAs(User::factory()->create(['category' => 'cafe']));
-        $this->getJson($base)->assertForbidden();
+        $this->getJson($base)->assertOk()->assertJsonMissingPath('data.wiki');
         $this->putJson("$base/wiki", ['template' => 'focus'])->assertForbidden();
     }
 
@@ -219,8 +261,8 @@ class PersonalPagesTest extends TestCase
 
         $cafe = User::factory()->create(['category' => 'cafe', 'status' => 'active']);
         $this->actingAs($cafe)->get('/dashboard')->assertOk()
-            ->assertDontSee(route('visiting-card.manage'))->assertDontSee(route('wiki.manage'));
-        $this->get(route('visiting-card.manage'))->assertForbidden();
+            ->assertSee(route('visiting-card.manage'))->assertDontSee(route('wiki.manage'));
+        $this->get(route('visiting-card.manage'))->assertOk();
         $this->get(route('wiki.manage'))->assertForbidden();
     }
 }

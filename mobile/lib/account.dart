@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -156,89 +155,20 @@ class _AuthShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    extendBodyBehindAppBar: true,
-    appBar: AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      title: Text(title),
-    ),
-    body: Stack(
+    appBar: AppBar(title: Text(title)),
+    body: ScreenList(
+      maxWidth: 480,
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 220,
-          child: CustomPaint(painter: _AuthWavePainter(.25)),
+        PageHeader(title: heading, icon: icon),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(padding: const EdgeInsets.all(18), child: child),
         ),
-        SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 76, 24, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: violet.withValues(alpha: .10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(icon, size: 70, color: violet),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      heading,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: child,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    footer,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        const SizedBox(height: 8),
+        footer,
       ],
     ),
   );
-}
-
-class _AuthWavePainter extends CustomPainter {
-  _AuthWavePainter(this.value);
-  final double value;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..moveTo(0, size.height * .8);
-    for (double x = 0; x <= size.width; x++) {
-      path.lineTo(
-        x,
-        size.height * .8 +
-            math.sin((x / size.width * 2 * math.pi) + value * 2 * math.pi) * 10,
-      );
-    }
-    path
-      ..lineTo(size.width, 0)
-      ..lineTo(0, 0)
-      ..close();
-    canvas.drawPath(path, Paint()..color = violet.withValues(alpha: .22));
-  }
-
-  @override
-  bool shouldRepaint(covariant _AuthWavePainter oldDelegate) =>
-      oldDelegate.value != value;
 }
 
 class _AuthEditor extends StatefulWidget {
@@ -311,55 +241,6 @@ class _AuthEditorState extends State<_AuthEditor> {
           ),
         ],
       ),
-    ),
-  );
-}
-
-class AccountBanner extends StatelessWidget {
-  const AccountBanner({super.key, this.title, required this.subtitle});
-  final String? title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(28),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xfffaf8ff), Color(0xffe6f4ff), Color(0xffddf5e9)],
-      ),
-      border: Border.all(color: const Color(0xffe4def4)),
-      borderRadius: BorderRadius.circular(26),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Image.asset(
-          'assets/cloudfolio-wordmark.webp',
-          width: 228,
-          fit: BoxFit.contain,
-          alignment: Alignment.centerLeft,
-          semanticLabel: 'CloudFolio',
-        ),
-        if (title case final heading?) ...[
-          const SizedBox(height: 12),
-          Text(
-            heading,
-            style: const TextStyle(
-              color: ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 28,
-              height: 1.15,
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          subtitle,
-          style: const TextStyle(color: Color(0xff504b67), fontSize: 15),
-        ),
-      ],
     ),
   );
 }
@@ -696,8 +577,9 @@ class _VerifyAccountState extends State<VerifyAccount> {
     appBar: AppBar(title: const Text('CloudFolio')),
     body: ScreenList(
       children: [
-        AccountBanner(
+        PageHeader(
           title: 'Check your email',
+          icon: Icons.mark_email_unread_outlined,
           subtitle: 'Enter the six-digit code sent to ${widget.email}.',
         ),
         const SizedBox(height: 24),

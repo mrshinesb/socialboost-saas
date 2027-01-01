@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'ads.dart';
 import 'account.dart';
 import 'api.dart';
 import 'public_page.dart';
@@ -12,7 +14,14 @@ import 'workspace.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    runApp(CloudFolio(api: Api(apiBase())));
+    final bannerAdUnit = configuredBannerAdUnit(
+      platform: defaultTargetPlatform,
+      release: kReleaseMode,
+      testAds: const bool.fromEnvironment('ADMOB_TEST_ADS'),
+      androidId: const String.fromEnvironment('ADMOB_ANDROID_BANNER_ID'),
+      iosId: const String.fromEnvironment('ADMOB_IOS_BANNER_ID'),
+    );
+    runApp(CloudFolio(api: Api(apiBase()), bannerAdUnit: bannerAdUnit));
   } on ArgumentError catch (error) {
     runApp(
       MaterialApp(
@@ -30,8 +39,9 @@ void main() {
 }
 
 class CloudFolio extends StatefulWidget {
-  const CloudFolio({super.key, required this.api});
+  const CloudFolio({super.key, required this.api, this.bannerAdUnit});
   final Api api;
+  final String? bannerAdUnit;
 
   @override
   State<CloudFolio> createState() => _CloudFolioState();
@@ -43,6 +53,10 @@ class _CloudFolioState extends State<CloudFolio> {
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
   late final _tokenKey = 'session:${widget.api.base}';
+  late final _ads = switch (widget.bannerAdUnit) {
+    final id? => AdMobSession(id),
+    null => null,
+  };
   Json? _session;
   bool _loading = true;
   String? _error;
@@ -56,6 +70,7 @@ class _CloudFolioState extends State<CloudFolio> {
 
   @override
   void dispose() {
+    _ads?.dispose();
     widget.api.onUnauthorized = null;
     widget.api.close();
     super.dispose();
@@ -175,15 +190,21 @@ class _CloudFolioState extends State<CloudFolio> {
         signOut: _signOut,
       );
     }
-    return _Home(api: widget.api, user: user, signOut: _signOut);
+    return _Home(api: widget.api, user: user, signOut: _signOut, ads: _ads);
   }
 }
 
 class _Home extends StatefulWidget {
-  const _Home({required this.api, required this.user, required this.signOut});
+  const _Home({
+    required this.api,
+    required this.user,
+    required this.signOut,
+    required this.ads,
+  });
   final Api api;
   final Json user;
   final Future<void> Function() signOut;
+  final AdMobSession? ads;
 
   @override
   State<_Home> createState() => _HomeState();
@@ -219,14 +240,41 @@ class _HomeState extends State<_Home> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final content = AnimatedSwitcher(
-      duration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      switchInCurve: Curves.easeOutCubic,
-      child: KeyedSubtree(key: ValueKey(_tab), child: _selectedPage()),
-    );
-
+    final page = KeyedSubtree(key: ValueKey(_tab), child: _selectedPage());
+    final content = reducedMotion
+        ? page
+        : AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeIn,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                for (final child in [...previous, ?current])
+                  KeyedSubtree(
+                    key: child.key,
+                    child: ExcludeSemantics(
+                      excluding: child != current,
+                      child: IgnorePointer(
+                        ignoring: child != current,
+                        child: child,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0, .018),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: page,
+          );
     return Scaffold(
       appBar: AppBar(
         title: Image.asset(
@@ -305,7 +353,7 @@ class _HomeState extends State<_Home> {
   Widget _selectedPage() => switch (_tab) {
     1 => PublicPage(api: widget.api),
     2 => PublicViews(api: widget.api),
-    3 => Settings(api: widget.api, user: widget.user, signOut: widget.signOut),
+    3 => _settings(),
     _ => LoadView<List<Json>>(
       future: _workspaces,
       retry: () => setState(() {
@@ -322,8 +370,26 @@ class _HomeState extends State<_Home> {
           workspace: selected,
           openPage: () => _selectTab(1),
           openPublicView: () => _selectTab(2),
+          ads: widget.ads,
         );
       },
     ),
   };
+
+  Widget _settings() {
+    final ads = widget.ads;
+    Settings settings([VoidCallback? openAdPrivacy]) => Settings(
+      api: widget.api,
+      user: widget.user,
+      signOut: widget.signOut,
+      openAdPrivacy: openAdPrivacy,
+    );
+    if (ads == null) return settings();
+    return ListenableBuilder(
+      listenable: ads,
+      builder: (context, _) => settings(
+        ads.showPrivacyOptions ? () => ads.openPrivacyOptions(context) : null,
+      ),
+    );
+  }
 }

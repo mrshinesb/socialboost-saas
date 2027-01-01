@@ -29,6 +29,8 @@ android {
 
     defaultConfig {
         applicationId = "com.cloudfolio.sbglobal.uk"
+        manifestPlaceholders["admobAppId"] = providers.gradleProperty("ADMOB_APP_ID")
+            .orElse("ca-app-pub-3940256099942544~3347511713").get()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

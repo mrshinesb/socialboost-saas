@@ -69,12 +69,14 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(function () {
-    Route::prefix('dashboard')->middleware(RequirePersonalCustomer::class)->group(function () {
+    Route::prefix('dashboard')->group(function () {
         Route::get('/visiting-card', [VisitingCardController::class, 'manage'])->name('visiting-card.manage');
         Route::put('/visiting-card/artwork', [VisitingCardController::class, 'updateArtwork'])
             ->middleware('throttle:20,1,visiting-card-artwork')->name('visiting-card.artwork.update');
         Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
         Route::get('/visiting-card/preview-qr.png', [VisitingCardController::class, 'previewQr'])->name('visiting-card.preview-qr');
+    });
+    Route::prefix('dashboard')->middleware(RequirePersonalCustomer::class)->group(function () {
         Route::get('/wiki', [WikiPageController::class, 'manage'])->name('wiki.manage');
         Route::prefix('wiki')->name('wiki.')->controller(WikiController::class)->group(function () {
             Route::get('/create', 'create')->name('create');
@@ -87,8 +89,7 @@ Route::middleware(['auth', 'active', RequireVerifiedCustomer::class])->group(fun
     });
     Route::put('/dashboard/preferences', [RegionController::class, 'preferences'])->name('preferences');
     Route::put('/dashboard/personal-templates/{kind}', [PersonalTemplateController::class, 'update'])
-        ->whereIn('kind', array_keys(PersonalPageTemplates::OPTIONS))
-        ->middleware(RequirePersonalCustomer::class)->name('personal-templates.update');
+        ->whereIn('kind', array_keys(PersonalPageTemplates::OPTIONS))->name('personal-templates.update');
     Route::get('/dashboard/profile/views', [ProfileVisitController::class, 'index'])->name('profile.views');
     Route::put('/dashboard/profile/views/privacy', [ProfileVisitController::class, 'privacy'])->name('profile.views.privacy');
     Route::prefix('dashboard/templates')->name('templates.')->controller(TemplateController::class)->group(function () {

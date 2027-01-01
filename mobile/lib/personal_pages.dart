@@ -20,15 +20,11 @@ import 'workspace.dart';
 
 String wikiTitle(Json page) => page['wiki_title'] as String? ?? 'Wiki';
 
-const _cardActionBlue = Color(0xff0b57d0);
-
 AppBar _visitingCardAppBar(
   BuildContext context, {
   List<Widget> actions = const [],
 }) => AppBar(
   title: const Text('Visiting Card'),
-  backgroundColor: const Color(0xfff0f4f9),
-  foregroundColor: const Color(0xff202124),
   surfaceTintColor: Colors.transparent,
   leading: Navigator.of(context).canPop()
       ? IconButton(
@@ -125,6 +121,8 @@ class _VisitingCardState extends State<VisitingCard> {
       ),
       body: ScreenList(
         children: [
+          const PageHeader(title: 'Card studio', icon: Icons.badge_outlined),
+          const SizedBox(height: 16),
           AspectRatio(
             aspectRatio: 16 / 9,
             child: FittedBox(
@@ -170,7 +168,11 @@ class _VisitingCardState extends State<VisitingCard> {
           ),
           const SizedBox(height: 12),
           if (url == null)
-            const Text('Publish your portfolio to share your visiting card.')
+            Text(
+              page['category'] == 'cafe'
+                  ? 'Publish your café menu to share your visiting card.'
+                  : 'Publish your portfolio to share your visiting card.',
+            )
           else ...[
             const Heading('Share your card'),
             Center(
@@ -198,10 +200,6 @@ class _VisitingCardState extends State<VisitingCard> {
                   label: const Text('Copy card link'),
                 ),
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _cardActionBlue,
-                    foregroundColor: Colors.white,
-                  ),
                   onPressed: () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
@@ -357,7 +355,7 @@ class _VisitingCardPreviewState extends State<VisitingCardPreview> {
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: TextButton(
-            style: TextButton.styleFrom(foregroundColor: _cardActionBlue),
+            style: TextButton.styleFrom(foregroundColor: violet),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('OK'),
           ),
@@ -366,19 +364,12 @@ class _VisitingCardPreviewState extends State<VisitingCardPreview> {
   );
 
   Widget _preview(CardArtwork artwork) => Scaffold(
-    backgroundColor: Colors.white,
     appBar: _appBar(),
     bottomNavigationBar: widget.viewOnly
         ? null
         : SafeArea(
             minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             child: FilledButton(
-              style: widget.share
-                  ? FilledButton.styleFrom(
-                      backgroundColor: _cardActionBlue,
-                      foregroundColor: Colors.white,
-                    )
-                  : null,
               onPressed: _submitting ? null : () => _submit(artwork),
               child: Text(
                 _submitting
@@ -1259,17 +1250,30 @@ class _WikiArticleState extends State<_WikiArticle> {
         final entry = response['data'] as Json;
         return ScreenList(
           children: [
-            Text(
-              textValue(entry['title']),
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: widget.style.foreground,
-                fontFamily: widget.style.headingFamily,
+            Card(
+              color: widget.style.background,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const ActionIcon(Icons.menu_book_outlined),
+                    const SizedBox(height: 12),
+                    Text(
+                      textValue(entry['title']),
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: widget.style.foreground,
+                        fontFamily: widget.style.headingFamily,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SelectableText(textValue(entry['content'])),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            SelectableText(textValue(entry['content'])),
             const SizedBox(height: 20),
             Wrap(
               spacing: 8,

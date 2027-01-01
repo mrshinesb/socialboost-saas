@@ -11,9 +11,13 @@ class PersonalTemplateController extends Controller
 {
     public function index(Request $request)
     {
+        abort_if($request->user()->isAdmin(), 403);
         $page = $request->user()->currentPage();
         $catalog = [];
-        foreach (PersonalPageTemplates::OPTIONS as $kind => $options) {
+        $templates = $page->cafe()
+            ? array_intersect_key(PersonalPageTemplates::OPTIONS, ['visiting-card' => true])
+            : PersonalPageTemplates::OPTIONS;
+        foreach ($templates as $kind => $options) {
             $catalog[$kind] = [
                 'selected' => $page->personalTemplate($kind),
                 'options' => $options,
@@ -25,9 +29,12 @@ class PersonalTemplateController extends Controller
 
     public function update(Request $request, string $kind)
     {
+        $user = $request->user();
+        abort_if($user->isAdmin() || ($kind === 'wiki' && $user->category !== 'personal'), 403);
+
         $options = PersonalPageTemplates::OPTIONS[$kind];
         $data = $request->validate(['template' => ['required', Rule::in(array_keys($options))]]);
-        $page = $request->user()->currentPage();
+        $page = $user->currentPage();
         $page->{CustomerPage::personalTemplateColumn($kind)} = $data['template'];
         $page->save();
 
@@ -37,7 +44,7 @@ class PersonalTemplateController extends Controller
 
         $url = $kind === 'visiting-card'
             ? route('visiting-card.manage')
-            : ($request->user()->hasPublicUsername() ? $page->wikiUrl() : route('wiki.manage'));
+            : ($user->hasPublicUsername() ? $page->wikiUrl() : route('wiki.manage'));
 
         return redirect()->to($url)->with('saved', 'Template saved.');
     }

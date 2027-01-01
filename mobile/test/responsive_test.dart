@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:socialboost_mobile/api.dart';
 import 'package:socialboost_mobile/main.dart';
+import 'package:socialboost_mobile/ui.dart';
 
 const _origin = 'https://cloudfolio.example';
 const _fixturePng =
@@ -33,6 +34,11 @@ http.Response _fixture(http.Request request) {
       'connected_accounts': 2,
       'total_posts': 12,
       'scheduled_posts': 0,
+    },
+    '/api/v1/workspaces/42/social-accounts' => {
+      'data': [],
+      'current_page': 1,
+      'last_page': 1,
     },
     '/api/v1/page' => {
       'data': {
@@ -117,6 +123,26 @@ Future<void> _open(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('screen headers respect reduced motion', (tester) async {
+    Widget screen({required bool reduceMotion}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion),
+        child: const Scaffold(
+          body: PageHeader(
+            title: 'Public pages',
+            icon: Icons.visibility_outlined,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(screen(reduceMotion: false));
+    expect(find.byType(TweenAnimationBuilder<double>), findsOneWidget);
+    await tester.pumpWidget(screen(reduceMotion: true));
+    expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
+    expect(find.text('Public pages').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('Share PDF exports the full visiting card preview', (
     tester,
   ) async {
@@ -229,9 +255,14 @@ void main() {
         await tester.pumpWidget(CloudFolio(api: api));
         await tester.pumpAndSettle();
         expect(find.text('Workspace activity'), findsOneWidget);
+        expect(find.text('12'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        await _open(tester, 'Page');
+        await _open(tester, 'Social accounts');
+        expect(find.text('No social profiles saved.'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await _open(tester, 'Manage public page');
         for (final screen in [
           'Edit page',
           'Visiting Card',
@@ -263,7 +294,8 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
         }
-        await _open(tester, 'Public View');
+        await _open(tester, 'Overview');
+        await _open(tester, 'Preview public pages');
         expect(find.text('Portfolio'), findsOneWidget);
         expect(find.text('Visiting Card'), findsOneWidget);
         expect(find.text('layoutpreview Wiki'), findsNothing);

@@ -16,11 +16,11 @@ class CustomerPageResource extends JsonResource
             'published' => (bool) $this->published,
             'template_id' => $this->page_template_id,
             'public_url' => $this->publicUrl(),
-            'visiting_card_url' => $personal && $this->published ? $this->visitingCardUrl() : null,
-            'visiting_card_artwork' => $personal && $this->visiting_card_artwork !== null
+            'visiting_card_url' => $this->published ? $this->visitingCardUrl() : null,
+            'visiting_card_artwork' => $this->visiting_card_artwork !== null
                 ? (object) $this->visiting_card_artwork
                 : null,
-            'visiting_card_template' => $personal ? $this->personalTemplate('visiting-card') : null,
+            'visiting_card_template' => $this->personalTemplate('visiting-card'),
             'wiki_template' => $personal ? $this->personalTemplate('wiki') : null,
             'wiki_title' => $personal ? $this->wikiTitle() : null,
             'wiki_published' => $personal && (bool) $this->wiki_published,

@@ -108,6 +108,11 @@ class SocialAccounts extends StatelessWidget {
         api: api,
         path: _path,
         title: 'Saved profiles',
+        header: PageHeader(
+          title: 'Saved profiles',
+          icon: Icons.hub_outlined,
+          subtitle: textValue(workspace['name']),
+        ),
         empty: 'No social profiles saved.',
         addLabel: 'Add account',
         create: canEdit ? () => _editAccount(context) : null,

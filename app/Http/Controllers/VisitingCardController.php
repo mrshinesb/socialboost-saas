@@ -13,7 +13,7 @@ class VisitingCardController extends Controller
     public function manage(Request $request)
     {
         return response()->view('customer.visiting-card-manage', [
-            'page' => $request->user()->currentPage(),
+            'page' => $this->ownerPage($request),
             'cardQrUrl' => route('visiting-card.preview-qr'),
         ])
             ->header('Cache-Control', 'private, no-store');
@@ -21,8 +21,7 @@ class VisitingCardController extends Controller
 
     public function updateArtwork(Request $request)
     {
-        $page = $request->user()->currentPage();
-        abort_unless($page->category === 'personal', 404);
+        $page = $this->ownerPage($request);
         $data = $request->validate([
             'visiting_card_artwork' => ['required', 'array:logo,front,back'],
             'visiting_card_artwork.*' => ['nullable', 'string', 'max:600000'],
@@ -51,7 +50,7 @@ class VisitingCardController extends Controller
     {
         $user = User::where('username', strtolower($username))->firstOrFail();
         abort_unless($user->hasPublicUsername(), 404);
-        $page = $user->pages()->where('category', 'personal')->firstOrFail();
+        $page = $user->pages()->where('category', $user->category)->firstOrFail();
         $page->setRelation('user', $user);
 
         return $this->render($page, $username);
@@ -64,7 +63,7 @@ class VisitingCardController extends Controller
 
     private function render(CustomerPage $page, ?string $username = null)
     {
-        $this->requirePublishedPersonalPage($page);
+        abort_unless($page->visible(), 404);
         if ($page->user->hasPublicUsername() && $username !== $page->user->username) {
             return redirect()->to($page->visitingCardUrl());
         }
@@ -80,29 +79,30 @@ class VisitingCardController extends Controller
 
     public function qr(Request $request)
     {
-        $page = $request->user()->currentPage();
-        $this->requirePublishedPersonalPage($page);
+        $page = $this->ownerPage($request);
+        abort_unless($page->visible(), 404);
 
         return $page->qrResponse($page->visitingCardUrl());
     }
 
     public function previewQr(Request $request)
     {
-        $page = $request->user()->currentPage();
-        abort_unless($page->category === 'personal', 404);
+        $page = $this->ownerPage($request);
 
         return $page->qrResponse($page->visitingCardUrl());
     }
 
     public function publicQr(CustomerPage $page)
     {
-        $this->requirePublishedPersonalPage($page);
+        abort_unless($page->visible(), 404);
 
         return $page->qrResponse($page->visitingCardUrl());
     }
 
-    private function requirePublishedPersonalPage(CustomerPage $page): void
+    private function ownerPage(Request $request): CustomerPage
     {
-        abort_unless($page->category === 'personal' && $page->visible(), 404);
+        abort_if($request->user()->isAdmin(), 403);
+
+        return $request->user()->currentPage();
     }
 }

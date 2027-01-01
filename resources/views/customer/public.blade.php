@@ -45,8 +45,8 @@
     </section>
 </main>
 @endif
-@if(!isset($preview) && $page->category === 'personal' && $page->published)
-    <nav class="public-profile-links" aria-label="{{ __('Personal pages') }}">
+@if(!isset($preview) && $page->published)
+    <nav class="public-profile-links" aria-label="{{ __('Profile links') }}">
         <a href="{{ $page->visitingCardUrl() }}">{{ __('Visiting Card') }}</a>
     </nav>
 @endif

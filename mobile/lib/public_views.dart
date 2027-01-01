@@ -98,20 +98,22 @@ class _PublicViewsState extends State<PublicViews> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(icon, color: violet),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
+              ActionIcon(icon),
               PublicationStatus(published: url != null),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -158,33 +160,35 @@ class _PublicViewsState extends State<PublicViews> {
           url: page['published'] == true ? page['public_url'] as String? : null,
           edit: personal ? _editPortfolio : () => _editProfile(page),
         ),
-        if (personal) ...[
-          _pageCard(
-            title: 'Visiting Card',
-            icon: Icons.badge_outlined,
-            url: page['visiting_card_url'] as String?,
-            edit: () => _editCard(page),
-            view: () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => VisitingCardPreview(
-                  api: widget.api,
-                  page: page,
-                  viewOnly: true,
-                ),
+        _pageCard(
+          title: 'Visiting Card',
+          icon: Icons.badge_outlined,
+          url: page['visiting_card_url'] as String?,
+          edit: () => _editCard(page),
+          view: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VisitingCardPreview(
+                api: widget.api,
+                page: page,
+                viewOnly: true,
               ),
             ),
           ),
-        ],
+        ),
       ];
 
       return ScreenList(
         refresh: _refresh,
         children: [
-          const Heading('Public pages'),
+          const PageHeader(
+            title: 'Public pages',
+            icon: Icons.visibility_outlined,
+          ),
+          const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
-              if (!personal || constraints.maxWidth < 640) {
+              if (constraints.maxWidth < 640) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: cards,

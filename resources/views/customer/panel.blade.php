@@ -3,10 +3,8 @@
 <main class="wrap dashboard cf-enter {{ $page->cafe() ? 'cafe' : 'personal' }}">
     @php
         $tabs = ['dashboard' => $page->cafe() ? 'My Shop' : 'Portfolio'];
-        if ($page->category === 'personal') {
-            $tabs += ['visiting-card.manage' => 'Visiting Card'];
-        }
         $tabs += [
+            'visiting-card.manage' => 'Visiting Card',
             'profile' => $page->cafe() ? 'Profile' : 'Profile Settings',
             'qr' => 'My QR',
             'profile.views' => 'Profile views',

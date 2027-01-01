@@ -69,13 +69,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/preferences', [RegionController::class, 'preferences'])->name('preferences.update');
         Route::get('/page/views', [ProfileVisitController::class, 'index'])->name('page.views');
         Route::put('/page/views/privacy', [ProfileVisitController::class, 'privacy'])->name('page.views.privacy');
-        Route::prefix('page')->name('page.')->middleware(RequirePersonalCustomer::class)->group(function () {
+        Route::prefix('page')->name('page.')->group(function () {
             Route::get('/visiting-card/qr.png', [VisitingCardController::class, 'qr'])->name('visiting-card.qr');
             Route::get('/visiting-card/preview-qr.png', [VisitingCardController::class, 'previewQr'])->name('visiting-card.preview-qr');
             Route::get('/personal-templates', [PersonalTemplateController::class, 'index'])->name('personal-templates.index');
             Route::put('/personal-templates/{kind}', [PersonalTemplateController::class, 'update'])
                 ->whereIn('kind', array_keys(PersonalPageTemplates::OPTIONS))->name('personal-templates.update');
-            Route::prefix('wiki')->name('wiki.')->controller(WikiController::class)->group(function () {
+            Route::prefix('wiki')->name('wiki.')->middleware(RequirePersonalCustomer::class)->controller(WikiController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::post('/', 'store')->name('store');
                 Route::put('/visibility', 'visibility')->name('visibility');

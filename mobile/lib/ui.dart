@@ -5,9 +5,26 @@ import 'api.dart';
 const ink = Color(0xff171832);
 const violet = Color(0xff5843d8);
 const mint = Color(0xffc9f5d6);
-const canvas = Color(0xfff7f6fb);
+const canvas = Color(0xfff4f2f8);
 const mist = Color(0xffefebfb);
 const edge = Color(0xffe4e0ef);
+const _headerInk = Color(0xff1d1535);
+const headerText = Color(0xffe6ddfa);
+const headerGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [_headerInk, Color(0xff46317a)],
+);
+
+final mintButtonStyle = FilledButton.styleFrom(
+  backgroundColor: mint,
+  foregroundColor: const Color(0xff192a23),
+);
+
+final headerButtonStyle = OutlinedButton.styleFrom(
+  foregroundColor: Colors.white,
+  side: const BorderSide(color: Color(0xffb6a2df)),
+);
 
 ThemeData cloudFolioTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: violet);
@@ -38,23 +55,28 @@ ThemeData cloudFolioTheme() {
       color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: edge),
       ),
     ),
     navigationBarTheme: const NavigationBarThemeData(
       backgroundColor: Colors.white,
-      indicatorColor: mist,
+      indicatorColor: mint,
       surfaceTintColor: Colors.transparent,
     ),
     navigationRailTheme: const NavigationRailThemeData(
       backgroundColor: Colors.white,
-      indicatorColor: mist,
+      indicatorColor: mint,
       selectedIconTheme: IconThemeData(color: violet),
       selectedLabelTextStyle: TextStyle(
         color: ink,
         fontWeight: FontWeight.w700,
       ),
+    ),
+    listTileTheme: const ListTileThemeData(
+      iconColor: violet,
+      textColor: ink,
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -80,6 +102,7 @@ ThemeData cloudFolioTheme() {
         shape: button,
       ),
     ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: violet),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: ink,
       behavior: SnackBarBehavior.floating,
@@ -131,9 +154,12 @@ class ScreenList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 760;
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: wide
+          ? const EdgeInsets.fromLTRB(28, 22, 28, 36)
+          : const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         Center(
           child: ConstrainedBox(
@@ -146,9 +172,13 @@ class ScreenList extends StatelessWidget {
         ),
       ],
     );
-    return refresh == null
-        ? list
-        : RefreshIndicator(onRefresh: refresh!, child: list);
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: refresh == null
+          ? list
+          : RefreshIndicator(onRefresh: refresh!, child: list),
+    );
   }
 }
 
@@ -182,8 +212,124 @@ class Heading extends StatelessWidget {
   );
 }
 
-class ActionCard extends StatelessWidget {
-  const ActionCard({
+class PageReveal extends StatelessWidget {
+  const PageReveal({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, progress, child) => Opacity(
+        opacity: .7 + progress * .3,
+        child: Transform.translate(
+          offset: Offset(0, 8 * (1 - progress)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    required this.icon,
+    this.subtitle,
+    this.status,
+    this.actions = const [],
+  });
+
+  final String title;
+  final IconData icon;
+  final String? subtitle;
+  final Widget? status;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => PageReveal(
+    child: Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: headerGradient,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ActionIcon(
+                icon,
+                background: const Color(0xff514073),
+                color: mint,
+              ),
+              ?status,
+            ],
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 32,
+                letterSpacing: -.8,
+                height: 1.12,
+              ),
+            ),
+          ),
+          if (subtitle case final text? when text.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(text, style: const TextStyle(color: headerText)),
+          ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Wrap(spacing: 8, runSpacing: 8, children: actions),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class ActionIcon extends StatelessWidget {
+  const ActionIcon(
+    this.icon, {
+    super.key,
+    this.background = mist,
+    this.color = violet,
+  });
+
+  final IconData icon;
+  final Color background;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, size: 21, color: color),
+  );
+}
+
+class ActionTile extends StatelessWidget {
+  const ActionTile({
     super.key,
     required this.icon,
     required this.title,
@@ -195,24 +341,144 @@ class ActionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    leading: ActionIcon(icon),
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    trailing: const Icon(Icons.arrow_forward_rounded, size: 19),
+    onTap: onTap,
+  );
+}
+
+class ActionGroup extends StatelessWidget {
+  const ActionGroup({super.key, required this.actions});
+
+  final List<ActionTile> actions;
+
+  @override
   Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: mist,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Icon(icon, size: 20, color: violet),
-      ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.chevron_right, size: 20),
-      onTap: onTap,
+    child: Column(
+      children: [
+        for (var index = 0; index < actions.length; index++) ...[
+          if (index > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Divider(height: 1, color: edge),
+            ),
+          actions[index],
+        ],
+      ],
     ),
   );
+}
+
+class MetricTiles extends StatelessWidget {
+  const MetricTiles({super.key, required this.metrics});
+
+  final List<(String, Object?, IconData)> metrics;
+
+  static const _colors = [
+    (Color(0xffece6ff), Color(0xff4d359c)),
+    (Color(0xffdef2e9), Color(0xff1d6448)),
+    (Color(0xffffeadc), Color(0xff90481f)),
+  ];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final minimum =
+          100 *
+          metrics.length *
+          MediaQuery.textScalerOf(context).scale(13) /
+          13;
+      final compact = constraints.maxWidth < minimum;
+      final tiles = metrics.indexed.map((entry) {
+        final (index, (label, value, icon)) = entry;
+        final (background, foreground) = _colors[index % _colors.length];
+        return _MetricTile(
+          icon: icon,
+          value: textValue(value ?? '—'),
+          label: label,
+          background: background,
+          foreground: foreground,
+          compact: compact,
+        );
+      }).toList();
+      if (compact) return Column(spacing: 8, children: tiles);
+      return IntrinsicHeight(
+        child: Row(
+          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final tile in tiles) Expanded(child: tile)],
+        ),
+      );
+    },
+  );
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.compact,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final symbol = Icon(icon, size: 21, color: foreground);
+    final number = Text(
+      value,
+      style: TextStyle(
+        color: foreground,
+        fontSize: 28,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final caption = Text(
+      label,
+      style: TextStyle(
+        color: foreground,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: compact
+            ? Row(
+                spacing: 10,
+                children: [
+                  symbol,
+                  Expanded(child: caption),
+                  Flexible(child: number),
+                ],
+              )
+            : Column(
+                spacing: 8,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [symbol, number, caption],
+              ),
+      ),
+    );
+  }
 }
 
 class PublicationStatus extends StatelessWidget {
@@ -256,24 +522,36 @@ class LoadView<T> extends StatelessWidget {
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting &&
           !snapshot.hasData) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+        );
       }
       if (snapshot.hasError) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(snapshot.error.toString(), textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: retry,
-                  child: const Text('Try again'),
+        return ScreenList(
+          maxWidth: 480,
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    const ActionIcon(Icons.cloud_off_outlined),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(snapshot.error.toString()),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: retry,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try again'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         );
       }
       return builder(snapshot.requireData);
@@ -328,19 +606,32 @@ class _EditorState extends State<Editor> {
     child: Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ScreenList(
+        maxWidth: 620,
         children: [
-          Form(key: _form, child: widget.content),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Form(key: _form, child: widget.content),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: Text(_busy ? 'Please wait…' : widget.label),
+                  ),
+                ],
+              ),
             ),
-          ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: Text(_busy ? 'Please wait…' : widget.label),
           ),
         ],
       ),

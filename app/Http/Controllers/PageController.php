@@ -87,13 +87,11 @@ class PageController extends Controller
             'website' => ['nullable', 'url:http,https', 'max:500'],
             'public_language' => ['nullable', Rule::in(array_keys(Region::LANGUAGES))],
             'published' => ['boolean'],
-            'visiting_card_artwork' => [$page->cafe() ? 'prohibited' : 'sometimes', 'array:logo,front,back'],
+            'visiting_card_artwork' => ['sometimes', 'array:logo,front,back'],
             'visiting_card_artwork.*' => ['required', 'string', 'max:600000'],
         ]);
-        if (array_key_exists('visiting_card_artwork', $data) && ! $page->cafe()) {
+        if (array_key_exists('visiting_card_artwork', $data)) {
             $data['visiting_card_artwork'] = VisitingCardArtwork::normalize($data['visiting_card_artwork']);
-        } else {
-            unset($data['visiting_card_artwork']);
         }
         $data['published'] = $request->boolean('published');
         $page->update($data);

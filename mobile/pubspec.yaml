@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_secure_storage: ^9.2.4
+  google_mobile_ads: ^9.3.0
   http: ^1.6.0
   image: ^4.15.1
   image_picker: ^1.2.1

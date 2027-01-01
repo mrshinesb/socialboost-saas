@@ -137,6 +137,36 @@ class MobileApiTest extends TestCase
         $this->getJson($base.'/drafts')->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_dashboard_offers_ads_only_without_a_current_paid_subscription(): void
+    {
+        $user = User::factory()->create();
+        $free = $user->ownedWorkspaces()->create(['name' => 'Free studio', 'slug' => 'free-studio', 'status' => 'active']);
+        $free->members()->attach($user, ['role' => 'owner', 'status' => 'active']);
+        $free->startFreePlan();
+
+        $teamOwner = User::factory()->create();
+        $team = $teamOwner->ownedWorkspaces()->create(['name' => 'Team', 'slug' => 'team', 'status' => 'active']);
+        $plan = SubscriptionPlan::create(['name' => 'Pro', 'slug' => 'pro', 'price_minor' => 1000]);
+        $subscription = $team->subscriptions()->create(['subscription_plan_id' => $plan->id, 'status' => 'active']);
+
+        $this->signInAs($user);
+        $dashboard = '/api/v1/dashboard?workspace_id='.$free->id;
+        $this->getJson($dashboard)->assertOk()->assertJsonPath('ads_eligible', true);
+
+        $team->members()->attach($user, ['role' => 'member', 'status' => 'active']);
+        $this->getJson($dashboard)->assertOk()
+            ->assertJsonPath('subscription.plan.slug', 'free')->assertJsonPath('ads_eligible', false);
+
+        $subscription->update(['status' => 'trialing', 'trial_ends_at' => now()->addDay()]);
+        $this->getJson($dashboard)->assertOk()->assertJsonPath('ads_eligible', false);
+
+        $subscription->update(['trial_ends_at' => now()->subDay()]);
+        $this->getJson($dashboard)->assertOk()->assertJsonPath('ads_eligible', true);
+
+        $subscription->update(['status' => 'pending']);
+        $this->getJson($dashboard)->assertOk()->assertJsonPath('ads_eligible', true);
+    }
+
     public function test_recovery_returns_json_and_password_reset_revokes_mobile_tokens(): void
     {
         Notification::fake();

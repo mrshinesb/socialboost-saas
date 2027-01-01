@@ -83,7 +83,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     final editProject = find.byTooltip('Edit project');
-    await tester.ensureVisible(editProject);
+    await Scrollable.ensureVisible(tester.element(editProject), alignment: .5);
+    await tester.pumpAndSettle();
     await tester.tap(editProject);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Edit project'), findsOneWidget);
@@ -288,7 +289,10 @@ void main() {
         find.text('Publish your portfolio to share your visiting card.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Change template'));
+      final changeTemplate = find.text('Change template');
+      await Scrollable.ensureVisible(tester.element(changeTemplate), alignment: .5);
+      await tester.pumpAndSettle();
+      await tester.tap(changeTemplate);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Midnight'));
       await tester.pumpAndSettle();
@@ -328,7 +332,7 @@ void main() {
     },
   );
 
-  testWidgets('café users see the menu without personal pages', (tester) async {
+  testWidgets('café users can manage a visiting card from Page and Public View', (tester) async {
     final api = Api(
       Uri.parse('https://cloudfolio.example/api/v1'),
       client: MockClient((request) async {
@@ -352,8 +356,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Café menu'), findsOneWidget);
-    expect(find.text('Visiting Card'), findsNothing);
+    expect(find.text('Portfolio'), findsNothing);
     expect(find.text('alex Wiki'), findsNothing);
+
+    final card = find.text('Visiting Card');
+    await Scrollable.ensureVisible(tester.element(card), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text('Publish your café menu to share your visiting card.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PublicViews(api: api))));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit café menu'), findsOneWidget);
+    final editCard = find.text('Edit visiting card');
+    await Scrollable.ensureVisible(tester.element(editCard), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(editCard);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Visiting Card'), findsOneWidget);
   });
 
   testWidgets('shows named viewers and saves visit privacy', (tester) async {

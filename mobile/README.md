@@ -34,7 +34,7 @@ Release builds use `https://social.quantixerp.com/api/v1` by default. To test ag
 - Create an account with a CAPTCHA, verify email, sign in, and request password or username recovery. Password reset links open the web reset form.
 - View workspace activity and connected account metadata. Switch between active workspaces from Overview.
 - Edit and publish a portfolio or café menu. Manage items, add photos, and display or copy the public QR link.
-- Personal accounts see **Visiting Card** and **Username Wiki** below Portfolio in the **Page** tab. **Change template** saves the design in the app and on the web. The visiting card can be shared at `/{username}/visitingcard` once the portfolio is published.
+- Personal and café accounts see **Visiting Card** in the **Page** and **Public View** tabs. **Change template** saves the selection in the app and on the web. The visiting card can be shared at `/{username}/visitingcard` once the portfolio or café menu is published.
 - **Public View** provides preview, copy, and edit actions for each available page. The wiki starts private. **Publish wiki** makes all current and future entries visible at `/{username}/wiki`. The owner can edit entries from that view and make the wiki private again.
 - See 30 days of profile views and manage visit sharing under **Page → Profile views**.
 - Apply templates, request paid designs, edit Paper text and typography, compare plans, and request subscription changes.
@@ -49,6 +49,19 @@ flutter test
 ```
 
 The Flutter layout tests cover registration and the main customer screens at small-phone, large-phone, and tablet sizes with enlarged text.
+
+## AdMob banners
+
+The signed-in Overview can show one compact AdMob banner for users on Free. An active paid plan or paid-plan trial in any workspace the user can access removes ads from Overview. The slot only appears after the backend confirms eligibility and an ad loads. CloudFolio checks Google UMP before requesting ads and shows **Settings → Ad privacy choices** when UMP requires it. Requests are configured for non-personalized ads.
+
+To see Google's sample banners in a development build, run `flutter run --dart-define=ADMOB_TEST_ADS=true`. Development builds use Google's sample app IDs by default and never request your live banner units.
+
+For live ads, configure each platform's app ID and banner ad unit ID in AdMob:
+
+- Android reads `ADMOB_APP_ID` from Gradle properties, for example `~/.gradle/gradle.properties`. Pass the banner unit to Flutter with `--dart-define=ADMOB_ANDROID_BANNER_ID=YOUR_ANDROID_BANNER_ID`.
+- iOS reads `ADMOB_APP_ID` from `ios/Flutter/AdMob.local.xcconfig`. Pass the banner unit to Flutter with `--dart-define=ADMOB_IOS_BANNER_ID=YOUR_IOS_BANNER_ID`.
+
+Release builds omit banners when their platform's banner unit is absent. Configure the app's privacy messages and publishing setup in AdMob before enabling live banners. [AdMob setup](https://developers.google.com/admob/flutter/quick-start) · [Consent setup](https://developers.google.com/admob/flutter/privacy)
 
 ## Store releases
 

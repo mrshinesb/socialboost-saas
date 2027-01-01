@@ -61,29 +61,20 @@ class _ProfileViewsState extends State<ProfileViews> {
         return ScreenList(
           refresh: () => _refresh(page: 1),
           children: [
-            Heading('Last ${summary['days']} days'),
-            Card(
-              child: Column(
-                children: [
-                  _count(
-                    'Total views',
-                    summary['total'],
-                    Icons.visibility_outlined,
-                  ),
-                  _count(
-                    'Named views',
-                    summary['identified'],
-                    Icons.person_outline,
-                  ),
-                  _count(
-                    'Anonymous views',
-                    summary['anonymous'],
-                    Icons.people_outline,
-                  ),
-                ],
-              ),
+            const PageHeader(
+              title: 'Profile traffic',
+              icon: Icons.visibility_outlined,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 24),
+            Heading('Last ${summary['days']} days'),
+            MetricTiles(
+              metrics: [
+                ('Total views', summary['total'], Icons.visibility_outlined),
+                ('Named views', summary['identified'], Icons.person_outline),
+                ('Anonymous views', summary['anonymous'], Icons.people_outline),
+              ],
+            ),
+            const SizedBox(height: 16),
             Card(
               child: SwitchListTile(
                 title: const Text('Share my profile visits'),
@@ -102,7 +93,7 @@ class _ProfileViewsState extends State<ProfileViews> {
               if (visitor['name'] != null)
                 Card(
                   child: ListTile(
-                    leading: const Icon(Icons.person_outline),
+                    leading: const ActionIcon(Icons.person_outline),
                     title: Text(textValue(visitor['name'])),
                     subtitle: Text(
                       [
@@ -145,11 +136,5 @@ class _ProfileViewsState extends State<ProfileViews> {
         );
       },
     ),
-  );
-
-  Widget _count(String label, Object? count, IconData icon) => ListTile(
-    leading: Icon(icon),
-    title: Text(label),
-    trailing: Text(textValue(count)),
   );
 }
