@@ -46,9 +46,14 @@
 </main>
 @endif
 @if(!isset($preview) && $page->published)
-    <nav class="public-profile-links" aria-label="{{ __('Profile links') }}">
-        <a href="{{ $page->visitingCardUrl() }}">{{ __('Visiting Card') }}</a>
-    </nav>
+    <footer class="public-profile-footer">
+        <span>© {{ now()->year }} CloudFolio</span>
+        <nav class="public-profile-links" aria-label="{{ __('Footer') }}">
+            <a href="{{ $page->visitingCardUrl() }}">{{ __('Visiting Card') }}</a>
+            <a href="{{ route('customer.privacy') }}">{{ __('Privacy policy') }}</a>
+            <a href="{{ route('customer.support') }}">{{ __('Support') }}</a>
+        </nav>
+    </footer>
 @endif
 </body>
 </html>

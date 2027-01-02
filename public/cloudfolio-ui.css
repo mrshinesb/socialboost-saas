@@ -21,15 +21,26 @@
     outline-offset: 3px;
 }
 
-.public-profile-links {
+.public-profile-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 24px;
+    padding: 18px 16px;
+    border-top: 1px solid var(--cf-line);
+    background: var(--cf-canvas);
+    color: var(--cf-muted);
+    font: 500 14px/1.3 system-ui, sans-serif;
+}
+
+.public-profile-footer .public-profile-links {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    padding: 18px 16px;
-    background: #f7f5fc;
-    color: var(--cf-ink);
     font: 600 14px/1.3 system-ui, sans-serif;
+    white-space: normal;
 }
 
 .public-profile-links a {

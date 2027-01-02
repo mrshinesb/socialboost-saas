@@ -88,7 +88,8 @@ class TemplateTest extends TestCase
             foreach ($templates as $template) {
                 $catalog->assertSee($template->name);
                 $base = "/dashboard/templates/$template->id";
-                $preview = $this->get("$base/preview")->assertOk()->assertSee('My original item');
+                $preview = $this->get("$base/preview")->assertOk()->assertSee('My original item')
+                    ->assertDontSee('class="public-profile-footer"', false);
                 if ($category === 'cafe') {
                     $preview->assertSee('£4.50');
                 }
@@ -99,7 +100,14 @@ class TemplateTest extends TestCase
                 }
                 $this->post($base, $data)->assertRedirect('/dashboard/templates');
                 $this->assertSame($template->id, $page->refresh()->page_template_id);
-                $live = $this->get($page->publicUrl())->assertOk()->assertSee('My original item');
+                $live = $this->get($page->publicUrl())->assertOk()->assertSee('My original item')
+                    ->assertSeeInOrder([
+                        '<footer class="public-profile-footer">',
+                        'href="'.e($page->visitingCardUrl()).'"',
+                        'href="'.e(route('customer.privacy')).'"',
+                        'href="'.e(route('customer.support')).'"',
+                        '</footer>',
+                    ], false);
                 if ($category === 'cafe') {
                     $live->assertSee('£4.50');
                 }
